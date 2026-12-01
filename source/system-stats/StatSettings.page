@@ -44,6 +44,7 @@ $(function(){
 
 <form markdown="1" method="POST" action="/update.php" target="progressFrame" onsubmit="prepareStats(this)">
 <input type="hidden" name="#file" value="<?=$plugin?>/<?=$plugin?>.cfg">
+<input type="hidden" name="#command" value="<?=$docroot?>/plugins/<?=$plugin?>/scripts/history">
 _(Placement of Stats menu)_:
 : <select name="stats">
   <?=mk_option($cfg['stats'], "Tasks:90", _("Header menu"))?>
@@ -173,6 +174,19 @@ _(Initial real-time sliding window)_:
 > Real-time graphing is done in a sliding window fashion. E.g. 5 minutes are first filled and next start to slide with each new sample added at the end.
 >
 > This setting sets the initial duration of the sliding window, it can be changed on the system stats page itself.
+:end
+
+_(Keep real-time history)_:
+: <select name="history">
+  <?=mk_option($cfg['history'], "0", _("No"))?>
+  <?=mk_option($cfg['history'], "1", _("Yes"))?>
+  </select>
+
+:stats_history_plug:
+> When enabled, a background process samples the system every 2 seconds and keeps the last 2 hours in memory.
+> Real-time graphs then show recent activity as soon as the page is opened, and keep it across page reloads.
+>
+> When disabled, real-time graphs only show what was sampled while the page is open, and no background process is used.
 :end
 
 <input type="submit" name="#default" value="_(Default)_">

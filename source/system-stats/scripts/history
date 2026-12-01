@@ -1,0 +1,25 @@
+#!/bin/bash
+# Copyright 2026, Bergware International.
+#
+# This program is free software; you can redistribute it and/or
+# modify it under the terms of the GNU General Public License version 2,
+# as published by the Free Software Foundation.
+#
+# Start the real-time history collector when it is enabled in the plugin settings.
+# Called every minute from sa1, after plugin installation and when settings are applied.
+# The collector stops by itself when history is disabled or the plugin is removed.
+
+plugin=dynamix.system.stats
+collector=/usr/local/emhttp/plugins/$plugin/scripts/realtime.php
+collector_command='/usr/bin/php /usr/local/emhttp/plugins/dynamix[.]system[.]stats/scripts/realtime[.]php'
+
+if [[ ${1:-} == stop ]]; then
+  pkill -fx -- "$collector_command" || true
+  exit 0
+fi
+
+[[ -f $collector ]] || exit 0
+grep -qs '^history="1"$' /boot/config/plugins/$plugin/$plugin.cfg || exit 0
+pgrep -fx -- "$collector_command" >/dev/null && exit 0
+setsid /usr/bin/php "$collector" </dev/null &>/dev/null &
+exit 0

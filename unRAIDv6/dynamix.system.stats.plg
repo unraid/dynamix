@@ -6,7 +6,7 @@
 <!ENTITY launch "Settings/StatSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5 "db0ae8fd0d57b9259df887aaa2e28b0f">
+<!ENTITY MD5 "b4aee17dc7b3ee62b71affe3e28b40f1">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" icon="area-chart" support="http://lime-technology.com/forum/index.php?topic=36543.0">
 
@@ -205,6 +205,10 @@ Dynamix System Stats - disk and system usage graphs
 # Remove legacy cron entry (if existing)
 crontab -l|sed '/^# System data collection/d;/\/usr\/lib\/sa\/sa1/d'|crontab -
 
+# Stop the existing collector before replacing its code
+history=/usr/local/emhttp/plugins/&name;/scripts/history
+if [[ -x $history ]]; then "$history" stop; fi
+
 # Remove old 'source' packages
 MD5=$(md5sum &source;.txz 2&gt;/dev/null|grep -Po '^\S+')
 if [[ $MD5 != &MD5; ]]; then
@@ -260,6 +264,9 @@ fi
 # Update cron entries
 /usr/local/sbin/update_cron
 
+# Start real-time history collector (when enabled)
+/bin/bash /usr/local/emhttp/plugins/&name;/scripts/history
+
 echo ""
 echo "-----------------------------------------------------------"
 echo " Plugin &name; is installed."
@@ -277,11 +284,20 @@ echo ""
 # Remove plugin related files
 rm -rf /boot/config/plugins/&name;
 
+# Stop real-time history before removing the launcher
+history=/usr/local/emhttp/plugins/&name;/scripts/history
+if [[ -x $history ]]; then "$history" stop; fi
+
 # Uninstall the 'source' package
 removepkg &name;
 
 # Remove cron entry
 /usr/local/sbin/update_cron
+
+# Remove the RAM-backed history and collector lock
+cache=/run/&name;
+rm -f "$cache/recent.json" "$cache/recent.json.new" "$cache/collector.lock"
+if [[ -d $cache ]]; then rmdir "$cache"; fi
 </INLINE>
 </FILE>
 </PLUGIN>

@@ -27,6 +27,7 @@ $graph  = $cfg['graph'];
 $frame  = $cfg['frame'];
 $port   = $cfg['port'];
 $show   = $cfg['show'];
+$rtHistory = ($cfg['history']??'0')=='1';
 $text   = $cfg['text'];
 $cols   = $cfg['cols'];
 $pools  = $pools ?? ['cache'];
@@ -112,15 +113,18 @@ function autoscale(value,text,size,kilo) {
 <?if ($show):?>
 function setChart() {
   if (graph==0) {
-    setTimeout(realtime);
+    startRealtime();
     $('#reset').show(); $('#monitor').show();
   } else {
     $('#reset').hide(); $('#monitor').hide();
   }
 }
 function modeller(period) {
+<?if ($rtHistory):?>
+  if (graph==0 && period>0) resetRealtimeAxes();
+<?endif;?>
   graph = period;
-  clearTimeout(timers.rtstime);
+  stopRealtime();
 <?if (strpos($show,'cpu')!==false):?>
   clearTimeout(timers.cputime); setTimeout(cpu);
 <?endif;?>
@@ -134,6 +138,88 @@ function modeller(period) {
   clearTimeout(timers.hddtime); setTimeout(hdd);
 <?endif;?>
   setChart();
+}
+<?if ($rtHistory):?>
+// Real-time samples are collected in the background by scripts/realtime.php and kept
+// on the server, so the graphs show recent history immediately and survive page reloads.
+var realtimeRequest, realtimeSince = 0, realtimeReset = 0, realtimeReplace = true;
+var realtimeFrameCookie = 'dynamix.system.stats.frame';
+
+function resizer(time) {
+  frame = Number(time);
+  $.cookie(realtimeFrameCookie,frame,{path:'/'});
+  startRealtime();
+}
+function resetStats() {
+  realtimeReset = realtimeSince;
+  startRealtime();
+}
+function stopRealtime() {
+  clearTimeout(timers.rtstime);
+  if (realtimeRequest) realtimeRequest.abort();
+}
+function resetRealtimeAxes() {
+  [cpuchart,ramchart,comchart,hddchart].forEach(function(chart) {
+    if (!chart) return;
+    if (chart.resetZoomButton) chart.zoomOut();
+    else chart.xAxis[0].setExtremes(null,null,false,false);
+  });
+}
+function startRealtime() {
+  stopRealtime();
+  resetRealtimeAxes();
+  realtimeSince = realtimeReset;
+  realtimeReplace = true;
+  timers.rtstime = setTimeout(realtime);
+}
+function updateRealtimeChart(chart, names, group, data) {
+  if (!chart) return;
+  var times = chart.series.length ? chart.series[0].xData : [];
+  var expired = 0;
+  while (expired<times.length && times[expired]<=data.cutoff) expired++;
+  var changed = realtimeReplace || expired || data.samples.length;
+  if (!chart.resetZoomButton) chart.xAxis[0].setExtremes(data.cutoff,data.now,false,false);
+  else if (!changed) return;
+
+  if (changed) $.each(names, function(i,name) {
+    var series = chart.series[i];
+    var points = data.samples.map(function(row) {return [row[0],row[group][i]];});
+    if (!series) chart.addSeries({name:name,data:points},false);
+    else if (realtimeReplace) series.setData(points,false);
+    else if (points.length===1 && expired<=1) series.addPoint(points[0],false,expired===1);
+    else series.setData(series.options.data.slice(expired).concat(points),false);
+  });
+  chart.redraw();
+}
+function realtime() {
+  if (graph!=0) return;
+  realtimeRequest = $.post('<?=$stats?>',{
+    cmd:'rts-history', port:<?=json_encode($port)?>, seconds:frame*2, since:realtimeSince
+  },function(data) {
+    if (realtimeSince>data.now) {
+      realtimeReset = realtimeSince = 0;
+      realtimeReplace = true;
+    }
+    updateRealtimeChart(cpuchart,['User','Nice','System'],1,data);
+    updateRealtimeChart(ramchart,['Free','Cached','Used'],2,data);
+    updateRealtimeChart(hddchart,['Read','Write'],3,data);
+    updateRealtimeChart(comchart,['Receive','Transmit'],4,data);
+    if (data.samples.length) realtimeSince = data.samples[data.samples.length-1][0];
+    realtimeReplace = false;
+  },'json').always(function(_,status) {
+    realtimeRequest = null;
+    if (status!='abort') timers.rtstime = setTimeout(realtime,2000);
+  });
+}
+<?else:?>
+function resetStats() {
+  modeller(0);
+}
+function stopRealtime() {
+  clearTimeout(timers.rtstime);
+}
+function startRealtime() {
+  setTimeout(realtime);
 }
 function resizer(time) {
   var series, start;
@@ -203,6 +289,7 @@ function realtime() {
   });
 }
 <?endif;?>
+<?endif;?>
 function systemStats() {
   clearTimeout(timers.systime);
   if (graph>0) {
@@ -266,6 +353,9 @@ function sys(delay) {
 function cpu() {
   var series = [], i = 0;
   $.post('<?=$stats?>',{cmd:'cpu',graph:graph},function(string) {
+<?if ($rtHistory):?>
+    if (graph==0) return; // real-time data is drawn by realtime()
+<?endif;?>
     if (graph>0 && $('#tab2').is(':checked')) timers.cputime = setTimeout(cpu,interval[graph]*1000);
     if (!cpuchart.series.length) {
       $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; cpuchart.addSeries(series, false);});
@@ -280,6 +370,9 @@ function cpu() {
 function ram() {
   var series = [], i = 0;
   $.post('<?=$stats?>',{cmd:'ram',graph:graph},function(string) {
+<?if ($rtHistory):?>
+    if (graph==0) return; // real-time data is drawn by realtime()
+<?endif;?>
     if (graph>0 && $('#tab2').is(':checked')) timers.ramtime = setTimeout(ram,interval[graph]*1000);
     if (!ramchart.series.length) {
       $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; ramchart.addSeries(series, false);});
@@ -294,6 +387,9 @@ function ram() {
 function com() {
   var series = [], i = 0;
   $.post('<?=$stats?>',{cmd:'com',port:'<?=$port?>',graph:graph},function(string) {
+<?if ($rtHistory):?>
+    if (graph==0) return; // real-time data is drawn by realtime()
+<?endif;?>
     if (graph>0 && $('#tab2').is(':checked')) timers.comtime = setTimeout(com,interval[graph]*1000);
     if (!comchart.series.length) {
       $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; comchart.addSeries(series, false);});
@@ -308,6 +404,9 @@ function com() {
 function hdd() {
   var series = [], i = 0;
   $.post('<?=$stats?>',{cmd:'hdd',graph:graph},function(string) {
+<?if ($rtHistory):?>
+    if (graph==0) return; // real-time data is drawn by realtime()
+<?endif;?>
     if (graph>0 && $('#tab2').is(':checked')) timers.hddtime = setTimeout(hdd,interval[graph]*1000);
     if (!hddchart.series.length) {
       $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; hddchart.addSeries(series, false);});
@@ -337,6 +436,14 @@ $(function() {
 <?if ($show):?>
   $('#tab1').bind({click:function(){$('span.status').hide();diskStats();}});
   $('#tab2').bind({click:function(){$('span.status').show();systemStats();}});
+<?if ($rtHistory):?>
+  // Keep the sliding window chosen on this page across reloads (e.g. after a window resize).
+  var savedFrame = $.cookie(realtimeFrameCookie);
+  if ($('#monitor select option').filter(function(){return this.value===savedFrame;}).length) {
+    frame = Number(savedFrame);
+    $('#monitor select').val(savedFrame);
+  }
+<?endif;?>
   setChart();
 <?endif;?>
   $('#totalarray').animate({width:'<?=$arraypercent?>%'}, 1500);

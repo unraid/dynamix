@@ -95,6 +95,11 @@ case 'sys':
   foreach ($series as $label) $json[] = '"'.$label.'":['.implode(',', $output[$label]).']';
   echo '{'.implode(',', $json).'}';
   exit;
+case 'rts-history':
+  require_once __DIR__.'/RealtimeStats.php';
+  header('Content-Type: application/json');
+  echo json_encode(realtimeStatsHistory((int)($_POST['seconds']??REALTIME_STATS_SECONDS),(int)($_POST['since']??0),(string)($_POST['port']??'')));
+  exit;
 case 'rts':
   $nl  = '"\n"';
   $cpu = '$2=="all"';

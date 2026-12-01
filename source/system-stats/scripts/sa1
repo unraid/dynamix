@@ -15,6 +15,9 @@ umask 0022
 [[ -d $SA_DIR ]] || SA_DIR=/var/sa
 [[ $HISTORY -gt 28 ]] && SADC_OPTIONS="$SADC_OPTIONS -D"
 
+# (Re)start the optional real-time history collector from the regular cron run
+[[ $# == 2 && $1 == 1 && $2 == 1 ]] && /bin/bash "$(dirname "$0")/history"
+
 ENDIR=/usr/lib64/sa
 cd $ENDIR
 [[ $1 == --boot ]] && shift && BOOT=y || BOOT=n

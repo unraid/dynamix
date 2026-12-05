@@ -6,7 +6,7 @@
 <!ENTITY launch "Settings/StatSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5 "22c91422ad7848aa8b7cae987696097c">
+<!ENTITY MD5 "95e22a801102f79c9b28597fc57e0ad1">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" icon="area-chart" support="http://lime-technology.com/forum/index.php?topic=36543.0">
 
@@ -20,6 +20,7 @@
 - memory graph scale uses power-of-2 steps up to physical memory
 - graph tooltips show a color box for each series
 - history graphs show a gap where no data was collected (e.g. system down)
+- real-time graphs start filled with recorded (per minute) history instead of empty
 
 ###2025.11.14
 - Migrate repository to Unraid

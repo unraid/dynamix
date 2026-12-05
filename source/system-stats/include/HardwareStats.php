@@ -145,23 +145,31 @@ $select = [1=>60, 2=>120, 3=>300, 7=>600, 14=>1200, 21=>1800, 31=>3600, 3653=>72
 $logs = glob('/var/sa/sa*',GLOB_NOSORT);
 $days = count($logs);
 $graph = $_POST['graph']??0;
-if ($graph>0) {
-  $interval = $select[$graph];
-  if ($days<=28) {
-    foreach ($select as $index => $period) {
-      if ($index>$days) break;
-      $interval = $period;
-      if ($index==$graph) break;
+// realtime view: prefill the sliding window with the last <seconds> of recorded (per minute) samples
+$seconds = $graph==0 ? min(max((int)($_POST['seconds']??0),0),86400) : 0;
+if ($graph>0 || $seconds>0) {
+  if ($graph>0) {
+    $start = (floor(time()/86400)-$graph)*86400;
+    $interval = $select[$graph];
+    if ($days<=28) {
+      foreach ($select as $index => $period) {
+        if ($index>$days) break;
+        $interval = $period;
+        if ($index==$graph) break;
+      }
     }
+  } else {
+    $start = time()-$seconds;
+    $interval = 60;
   }
-  $valid = '$2~/^[0-9]/ && $3>='.((floor(time()/86400)-$graph)*86400).$mask;
+  $valid = '$2~/^[0-9]/ && $3>='.$start.$mask;
   usort($logs, function($a,$b){return filemtime($a)-filemtime($b);});
   // memory element samples logged by sa1, indexed by minute
   $mem = [];
   if (isset($hooks)) {
-    // in history views only show elements with logged usage in the selected period
-    $shown = [];
-    $start = (floor(time()/86400)-$graph)*86400;
+    // history views only show elements with logged usage in the selected period,
+    // the realtime prefill also keeps elements currently in use
+    if ($graph>0) $shown = [];
     foreach (glob('/var/sa/mem[0-9][0-9]',GLOB_NOSORT) as $log) {
       if (filemtime($log)<$start) continue;
       foreach (file($log,FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES) as $line) {
@@ -180,7 +188,7 @@ if ($graph>0) {
     $total = meminfo()['MemTotal']??0;
   }
   foreach ($logs as $log) {
-    if ($days<=$graph) exec("sadf -d -U $interval $log $case|awk -F';' '$valid {print $3,$data}'",$input);
+    if ($graph>0 ? $days<=$graph : filemtime($log)>=$start) exec("sadf -d -U $interval $log $case|awk -F';' '$valid {print $3,$data}'",$input);
     $days--;
   }
   sort($input);

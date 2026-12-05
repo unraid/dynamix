@@ -18,6 +18,7 @@ $docroot = $docroot ?? $_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp';
 $_SERVER['REQUEST_URI'] = 'stats';
 require_once "$docroot/webGui/include/Translations.php";
 require_once "$docroot/webGui/include/Helpers.php";
+require_once "$docroot/plugins/$plugin/include/MemoryHooks.php";
 
 function bar_color($val) {
   global $display;
@@ -102,7 +103,12 @@ case 'rts':
   $ram = '$2=="kbmemfree"';
   $com = '$2=="'.($_POST['port']??'').'"';
   exec("sar 1 1 -u -b -r -n DEV|grep -a '^A'|tr -d '\\0'|awk '$cpu {u=$3;n=$4;s=$5;}; $hdd {getline;r=$6;w=$7;}; $ram {getline;f=$2;c=$6+$7;d=$4;}; $com {x=$5;y=$6;} END{print u,n,s{$nl}r,w{$nl}f,c,d{$nl}x,y}'",$data);
-  echo implode(' ', $data);
+  // append memory series values (kB) as name=value pairs, spaces in names replaced by '_'
+  $hooks = mem_hooks();
+  $info = meminfo();
+  $mem = mem_split($info['MemTotal']??0,$info['MemFree']??0,$info['MemAvailable']??0,$hooks,mem_values($hooks));
+  $pairs = array_map(function($name,$kb){return str_replace(' ','_',$name)."=$kb";},mem_series($hooks),$mem);
+  echo implode(' ', $data).' '.implode(' ', $pairs);
   exit;
 case 'cpu':
   $series = ['User','Nice','System'];
@@ -111,10 +117,13 @@ case 'cpu':
   $mask = ' && $5<=100 && $6<=100 && $7<=100';
   break;
 case 'ram':
-  $series = ['Free','Cached','Used'];
-  $data = '$4,$8+$9,$6';
+  // realtime: hide elements currently using no memory (history views decide on logged usage, see below)
+  $hooks = mem_hooks();
+  $shown = array_keys(array_filter(mem_values($hooks)));
+  $series = mem_series($shown);
+  $data = '$4,$5';
   $case = '-- -r';
-  $mask = ' && $4<100000000000 && $6<100000000000 && $8<100000000000 && $9<100000000000';
+  $mask = ' && $4<100000000000 && $5<100000000000';
   break;
 case 'com':
   $series = ['Receive','Transmit'];
@@ -136,25 +145,66 @@ $select = [1=>60, 2=>120, 3=>300, 7=>600, 14=>1200, 21=>1800, 31=>3600, 3653=>72
 $logs = glob('/var/sa/sa*',GLOB_NOSORT);
 $days = count($logs);
 $graph = $_POST['graph']??0;
-if ($graph>0) {
-  $interval = $select[$graph];
-  if ($days<=28) {
-    foreach ($select as $index => $period) {
-      if ($index>$days) break;
-      $interval = $period;
-      if ($index==$graph) break;
+// realtime view: prefill the sliding window with the last <seconds> of recorded (per minute) samples
+$seconds = $graph==0 ? min(max((int)($_POST['seconds']??0),0),86400) : 0;
+if ($graph>0 || $seconds>0) {
+  if ($graph>0) {
+    $start = (floor(time()/86400)-$graph)*86400;
+    $interval = $select[$graph];
+    if ($days<=28) {
+      foreach ($select as $index => $period) {
+        if ($index>$days) break;
+        $interval = $period;
+        if ($index==$graph) break;
+      }
     }
+  } else {
+    $start = time()-$seconds;
+    $interval = 60;
   }
-  $valid = '$2~/^[0-9]/ && $3>='.((floor(time()/86400)-$graph)*86400).$mask;
+  $valid = '$2~/^[0-9]/ && $3>='.$start.$mask;
   usort($logs, function($a,$b){return filemtime($a)-filemtime($b);});
+  // memory element samples logged by sa1, indexed by minute
+  $mem = [];
+  if (isset($hooks)) {
+    // history views only show elements with logged usage in the selected period,
+    // the realtime prefill also keeps elements currently in use
+    if ($graph>0) $shown = [];
+    foreach (glob('/var/sa/mem[0-9][0-9]',GLOB_NOSORT) as $log) {
+      if (filemtime($log)<$start) continue;
+      foreach (file($log,FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES) as $line) {
+        $field = explode(' ',$line);
+        $time = (int)array_shift($field);
+        if ($time<$start) continue;
+        $values = [];
+        foreach ($field as $pair) {[$key,$val] = array_pad(explode('=',$pair),2,0); $values[$key] = (int)$val;}
+        $mem[intdiv($time,60)] = $values;
+        foreach ($values as $key => $val) if ($val>0 && !in_array($key,$shown)) $shown[] = $key;
+      }
+    }
+    // current hooks first (Dashboard order), then logged elements whose hook is no longer active
+    $hooks = array_values(array_unique(array_merge(array_intersect($hooks,$shown),$shown)));
+    $series = mem_series($hooks);
+    $total = meminfo()['MemTotal']??0;
+  }
   foreach ($logs as $log) {
-    if ($days<=$graph) exec("sadf -d -U $interval $log $case|awk -F';' '$valid {print $3,$data}'",$input);
+    if ($graph>0 ? $days<=$graph : filemtime($log)>=$start) exec("sadf -d -U $interval $log $case|awk -F';' '$valid {print $3,$data}'",$input);
     $days--;
   }
   sort($input);
+  $last = 0;
   foreach ($input as $row) {
     $field = explode(' ', $row);
     $timestamp = $field[0]*1000;
+    // samples missing (system down or not collecting): add an empty point, so the graph shows a gap
+    if ($last && $timestamp-$last > 2.5*$interval*1000) foreach ($series as $label) $output[$label][] = "[".($last+$interval*1000).",null]";
+    $last = $timestamp;
+    if (isset($hooks)) {
+      // [time,free,available] -> [time,...series values]
+      $m = intdiv((int)$field[0],60);
+      $values = $mem[$m] ?? $mem[$m-1] ?? $mem[$m+1] ?? [];
+      $field = array_merge([$field[0]],mem_split($total,(int)$field[1],(int)$field[2],$hooks,$values));
+    }
     $i = 1;
     foreach ($series as $label) $output[$label][] = "[$timestamp,{$field[$i++]}]";
   }

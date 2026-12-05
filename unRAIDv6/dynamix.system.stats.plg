@@ -6,7 +6,7 @@
 <!ENTITY launch "Settings/StatSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5 "4b8b2473ea19be79127cf6731ee30080">
+<!ENTITY MD5 "22c91422ad7848aa8b7cae987696097c">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" icon="area-chart" support="http://lime-technology.com/forum/index.php?topic=36543.0">
 
@@ -19,6 +19,7 @@
 - memory breakdown is logged every minute for the history graphs
 - memory graph scale uses power-of-2 steps up to physical memory
 - graph tooltips show a color box for each series
+- history graphs show a gap where no data was collected (e.g. system down)
 
 ###2025.11.14
 - Migrate repository to Unraid

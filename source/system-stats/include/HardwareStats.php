@@ -184,9 +184,13 @@ if ($graph>0) {
     $days--;
   }
   sort($input);
+  $last = 0;
   foreach ($input as $row) {
     $field = explode(' ', $row);
     $timestamp = $field[0]*1000;
+    // samples missing (system down or not collecting): add an empty point, so the graph shows a gap
+    if ($last && $timestamp-$last > 2.5*$interval*1000) foreach ($series as $label) $output[$label][] = "[".($last+$interval*1000).",null]";
+    $last = $timestamp;
     if (isset($hooks)) {
       // [time,free,available] -> [time,...series values]
       $m = intdiv((int)$field[0],60);

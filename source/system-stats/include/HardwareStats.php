@@ -20,6 +20,56 @@ require_once "$docroot/webGui/include/Translations.php";
 require_once "$docroot/webGui/include/Helpers.php";
 require_once "$docroot/plugins/$plugin/include/MemoryHooks.php";
 
+// realtime samples are kept in RAM for the longest realtime window (2 hours),
+// so a page (re)load starts with the detailed samples instead of the per minute history
+define('RTS_BUFFER','/run/dynamix.system.stats/realtime');
+define('RTS_KEEP',7200);
+define('RTS_STEP',4); // seconds, samples further apart than 2.5 steps are shown as a gap
+
+// line format: <epoch.ms> <port> <rts output>
+function rts_save($time,$port,$sample) {
+  if (!is_dir(dirname(RTS_BUFFER)) && !@mkdir(dirname(RTS_BUFFER),0755,true)) return;
+  if (!$fp = @fopen(RTS_BUFFER,'c+')) return;
+  if (flock($fp,LOCK_EX)) {
+    $size = fstat($fp)['size'];
+    // several open pages: keep at most one sample per second
+    fseek($fp,max(0,$size-2048));
+    $tail = explode("\n",trim(stream_get_contents($fp)));
+    if ($time-(float)end($tail)>=1) {
+      $line = sprintf('%.3f',$time).' '.(preg_replace('/\s+/','',$port)?:'-')." $sample\n";
+      rewind($fp);
+      if ((float)fgets($fp)<$time-RTS_KEEP-600) {
+        // every 10 minutes, drop samples older than the longest realtime window
+        rewind($fp);
+        $keep = array_filter(explode("\n",stream_get_contents($fp)),function($old) use($time){return (float)$old>=$time-RTS_KEEP;});
+        ftruncate($fp,0);
+        rewind($fp);
+        fwrite($fp,($keep ? implode("\n",$keep)."\n" : '').$line);
+      } else {
+        fseek($fp,0,SEEK_END);
+        fwrite($fp,$line);
+      }
+      fflush($fp);
+    }
+    flock($fp,LOCK_UN);
+  }
+  fclose($fp);
+}
+// kept samples since <start>, split into fields: [0] time, [1] port, [2-11] rts values, [12+] memory pairs
+function rts_load($start) {
+  $rows = [];
+  if (!$fp = @fopen(RTS_BUFFER,'r')) return $rows;
+  if (flock($fp,LOCK_SH)) {
+    while (($line = fgets($fp))!==false) {
+      $field = explode(' ',trim($line));
+      if (count($field)>=12 && (float)$field[0]>=$start) $rows[] = $field;
+    }
+    flock($fp,LOCK_UN);
+  }
+  fclose($fp);
+  return $rows;
+}
+
 function bar_color($val) {
   global $display;
   $critical = $display['critical']??0;
@@ -97,6 +147,7 @@ case 'sys':
   echo '{'.implode(',', $json).'}';
   exit;
 case 'rts':
+  $time = microtime(true);
   $nl  = '"\n"';
   $cpu = '$2=="all"';
   $hdd = '$2=="tps"';
@@ -108,7 +159,9 @@ case 'rts':
   $info = meminfo();
   $mem = mem_split($info['MemTotal']??0,$info['MemFree']??0,$info['MemAvailable']??0,$hooks,mem_values($hooks));
   $pairs = array_map(function($name,$kb){return str_replace(' ','_',$name)."=$kb";},mem_series($hooks),$mem);
-  echo implode(' ', $data).' '.implode(' ', $pairs);
+  $sample = implode(' ', $data).' '.implode(' ', $pairs);
+  echo $sample;
+  rts_save($time,$_POST['port']??'',$sample);
   exit;
 case 'cpu':
   $series = ['User','Nice','System'];
@@ -164,6 +217,7 @@ if ($graph>0 || $seconds>0) {
   }
   $valid = '$2~/^[0-9]/ && $3>='.$start.$mask;
   usort($logs, function($a,$b){return filemtime($a)-filemtime($b);});
+  $buffer = $seconds>0 ? rts_load($start) : [];
   // memory element samples logged by sa1, indexed by minute
   $mem = [];
   if (isset($hooks)) {
@@ -182,6 +236,10 @@ if ($graph>0 || $seconds>0) {
         foreach ($values as $key => $val) if ($val>0 && !in_array($key,$shown)) $shown[] = $key;
       }
     }
+    foreach ($buffer as $field) foreach (array_slice($field,12) as $pair) {
+      [$key,$val] = array_pad(explode('=',$pair),2,0);
+      if ($val>0 && !in_array($key,['Free','Cached','System']) && !in_array($key,$shown)) $shown[] = $key;
+    }
     // current hooks first (Dashboard order), then logged elements whose hook is no longer active
     $hooks = array_values(array_unique(array_merge(array_intersect($hooks,$shown),$shown)));
     $series = mem_series($hooks);
@@ -192,21 +250,56 @@ if ($graph>0 || $seconds>0) {
     $days--;
   }
   sort($input);
-  $last = 0;
+  // rows of [time (ms), seconds between samples, series values]
+  $rows = [];
   foreach ($input as $row) {
     $field = explode(' ', $row);
-    $timestamp = $field[0]*1000;
-    // samples missing (system down or not collecting): add an empty point, so the graph shows a gap
-    if ($last && $timestamp-$last > 2.5*$interval*1000) foreach ($series as $label) $output[$label][] = "[".($last+$interval*1000).",null]";
-    $last = $timestamp;
+    $values = array_slice($field,1);
     if (isset($hooks)) {
-      // [time,free,available] -> [time,...series values]
+      // [free,available] -> series values
       $m = intdiv((int)$field[0],60);
-      $values = $mem[$m] ?? $mem[$m-1] ?? $mem[$m+1] ?? [];
-      $field = array_merge([$field[0]],mem_split($total,(int)$field[1],(int)$field[2],$hooks,$values));
+      $values = mem_split($total,(int)$field[1],(int)$field[2],$hooks,$mem[$m] ?? $mem[$m-1] ?? $mem[$m+1] ?? []);
     }
-    $i = 1;
-    foreach ($series as $label) $output[$label][] = "[$timestamp,{$field[$i++]}]";
+    $rows[] = [$field[0]*1000,$interval,$values];
+  }
+  // realtime: where kept realtime samples exist, use them instead of the per minute samples
+  $detail = [];
+  foreach ($buffer as $field) {
+    switch ($_POST['cmd']) {
+    case 'cpu': $values = array_slice($field,2,3); break;
+    case 'hdd': $values = array_slice($field,5,2); break;
+    case 'com':
+      if ($field[1]!=(preg_replace('/\s+/','',$_POST['port']??'')?:'-')) continue 2;
+      $values = array_slice($field,10,2);
+      break;
+    case 'ram':
+      // match name=value pairs to series, elements without a series are counted as System
+      $kb = [];
+      foreach (array_slice($field,12) as $pair) {[$key,$val] = array_pad(explode('=',$pair),2,0); $kb[$key] = (int)$val;}
+      $values = [];
+      foreach ($series as $label) {$key = str_replace(' ','_',$label); $values[] = $kb[$key]??0; unset($kb[$key]);}
+      $values[count($values)-1] += array_sum($kb);
+      break;
+    default: continue 2;
+    }
+    $detail[] = [(int)round($field[0]*1000),RTS_STEP,$values];
+  }
+  if ($detail) {
+    $spans = [];
+    foreach ($detail as [$time]) {
+      if ($spans && $time-$spans[count($spans)-1][1] <= 2.5*RTS_STEP*1000) $spans[count($spans)-1][1] = $time; else $spans[] = [$time,$time];
+    }
+    $rows = array_filter($rows,function($row) use($spans){foreach ($spans as [$from,$to]) if ($row[0]>=$from && $row[0]<=$to) return false; return true;});
+    $rows = array_merge($rows,$detail);
+    usort($rows,function($a,$b){return $a[0]<=>$b[0];});
+  }
+  $last = null;
+  foreach ($rows as [$timestamp,$step,$values]) {
+    // samples missing (system down, not collecting or no page open): add an empty point, so the graph shows a gap
+    if ($last && $timestamp-$last[0] > 2.5*max($last[1],$step)*1000) foreach ($series as $label) $output[$label][] = "[".($last[0]+$last[1]*1000).",null]";
+    $last = [$timestamp,$step];
+    $i = 0;
+    foreach ($series as $label) {$value = $values[$i++]??0; $output[$label][] = "[$timestamp,".(is_numeric($value) ? $value : 0)."]";}
   }
 }
 if (empty($output)) foreach ($series as $label) $output[$label][] = "";

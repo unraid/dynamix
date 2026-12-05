@@ -112,6 +112,12 @@ function autoscale(value,text,size,kilo) {
   if (data==0) base=0;
   return ((Math.round(scale*data)/scale)+' '+unit[base]+text).replace('.','<?=$display['number'][0]?>');
 }
+// graph tooltip: date, then each series as a box in its color, its name and its value formatted by format(y)
+function graphTooltip(chart,format) {
+  var s = '<div style="line-height:1.35"><span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',chart.x)+'</span>';
+  $.each(chart.points,function(i,point){s += '<br><span style="display:inline-block;width:10px;height:10px;background:'+point.series.color+';border-radius:2px;margin-right:6px;vertical-align:-1px"></span>'+point.series.name+': '+format(point.y);});
+  return s+'</div>';
+}
 <?if ($show):?>
 function setChart() {
   if (graph==0) {
@@ -457,11 +463,7 @@ $(function() {
     subtitle:{text:_('CPU Load')},
     yAxis:{<?=$cfg['cpu']==100?'max:100,':''?>labels:{formatter:function(){return this.value+' %';}}},
     legend:{y:-11},
-    tooltip:{formatter:function(){
-     var s='<span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="color:'+point.series.color+'">'+point.series.name+':</span>'+autoscale(point.y,'%',10)});
-     return s;
-    }}
+    tooltip:{useHTML:true,formatter:function(){return graphTooltip(this,function(y){return autoscale(y,'%',10);});}}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/cpu.png',18,8,32,32).add();
   });
@@ -483,12 +485,7 @@ $(function() {
         return ticks;
       }},
     legend:{y:-11},
-    tooltip:{useHTML:true,formatter:function(){
-     // each element has a box in its own color in front of its name
-     var s='<div style="line-height:1.6"><span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="display:inline-block;width:10px;height:10px;background:'+point.series.color+';border-radius:2px;margin-right:6px;vertical-align:-1px"></span>'+point.series.name+': '+autoscale(point.y*1024,'B',1,1024)});
-     return s+'</div>';
-    }}
+    tooltip:{useHTML:true,formatter:function(){return graphTooltip(this,function(y){return autoscale(y*1024,'B',1,1024);});}}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/ram.png',18,8,32,32).add();
   });
@@ -500,11 +497,7 @@ $(function() {
     title:{text:_('Network')},
     subtitle:{text:'<?=$cfg['port']?>'},
     yAxis:{labels:{formatter:function(){return autoscale(this.value*<?=$cfg["unit"]=='b'?8000:1000?>,'<?=$cfg["unit"]?>/s',10);}}},
-    tooltip:{formatter:function(){
-     var s='<span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="color:'+point.series.color+'">'+point.series.name+':</span>'+autoscale(point.y*<?=$cfg["unit"]=='b'?8000:1000?>,'<?=$cfg["unit"]?>/s',1)});
-     return s;
-    }}
+    tooltip:{useHTML:true,formatter:function(){return graphTooltip(this,function(y){return autoscale(y*<?=$cfg["unit"]=='b'?8000:1000?>,'<?=$cfg["unit"]?>/s',1);});}}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/com.png',18,8,32,32).add();
   });
@@ -516,11 +509,7 @@ $(function() {
     title:{text:_('Storage')},
     subtitle:{text:'<?=exec("ls /dev/[hs]d[a-z]|wc -l")?> _(disks)_'},
     yAxis:{labels:{formatter:function(){return autoscale(this.value*500,'B/s',10);}}},
-    tooltip:{formatter:function(){
-     var s='<span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="color:'+point.series.color+'">'+point.series.name+':</span>'+autoscale(point.y*500,'B/s',1)});
-     return s;
-    }}
+    tooltip:{useHTML:true,formatter:function(){return graphTooltip(this,function(y){return autoscale(y*500,'B/s',1);});}}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/hdd.png',18,8,32,32).add();
   });

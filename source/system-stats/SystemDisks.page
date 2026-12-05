@@ -102,6 +102,7 @@ var interval = {1:60, 2:120, 3:300, 7:600, 14:1200, 21:1800, 31:3600, 3653:7200}
 var memcolor = {'Free':'#1F6B2E', 'Cached':'#4DA74D', 'ZFS cache':'#BDE5F8', 'Docker':'#E68A00', 'VM':'#B8501A', 'System':'#EDC240'};
 var memextra = ['#CD5C5C','#9370DB','#4682B4','#FFC0CB']; // colors for other memory elements reported by plugins
 
+
 function autoscale(value,text,size,kilo) {
   if (kilo==null) kilo = 1000;
   var unit = kilo==1024 ? ['','ki','Mi','Gi','Ti','Pi','Ei'] : ['','k','M','G','T','P','E'];
@@ -482,10 +483,11 @@ $(function() {
         return ticks;
       }},
     legend:{y:-11},
-    tooltip:{formatter:function(){
-     var s='<span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="color:'+point.series.color+'">'+point.series.name+':</span>'+autoscale(point.y*1024,'B',1,1024)});
-     return s;
+    tooltip:{useHTML:true,formatter:function(){
+     // each element has a box in its own color in front of its name
+     var s='<div style="line-height:1.6"><span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
+     $.each(this.points,function(i,point){s+='<br><span style="display:inline-block;width:10px;height:10px;background:'+point.series.color+';border-radius:2px;margin-right:6px;vertical-align:-1px"></span>'+point.series.name+': '+autoscale(point.y*1024,'B',1,1024)});
+     return s+'</div>';
     }}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/ram.png',18,8,32,32).add();

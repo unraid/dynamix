@@ -99,6 +99,8 @@ var graph = <?=$graph?>;
 var frame = <?=$frame?>;
 var syschart,cpuchart,ramchart,comchart,hddchart;
 var interval = {1:60, 2:120, 3:300, 7:600, 14:1200, 21:1800, 31:3600, 3653:7200};
+var memcolor = {'Free':'#1F6B2E', 'Cached':'#4DA74D', 'ZFS cache':'#BDE5F8', 'Docker':'#E68A00', 'VM':'#B8501A', 'System':'#EDC240'};
+var memextra = ['#CD5C5C','#9370DB','#4682B4','#FFC0CB']; // colors for other memory elements reported by plugins
 
 function autoscale(value,text,size,kilo) {
   if (kilo==null) kilo = 1000;
@@ -147,7 +149,7 @@ function resizer(time) {
     }
 <?endif;?>
 <?if (strpos($show,'ram')!==false):?>
-    for (var i=0; i<3; i++) {
+    for (var i=0; i<ramchart.series.length; i++) {
       series = ramchart.series[i].data;
       start = series.length-time;
       while (start-- > 0) series[0].remove(false);
@@ -187,7 +189,13 @@ function realtime() {
 <?endif;?>
 <?if (strpos($show,'ram')!==false):?>
     shift = ramchart.series[0].length==0 || ramchart.series[0].data.length>frame;
-    for (i=0; i<3; i++) ramchart.series[i].addPoint([timestamp, (value[i+5]*1)], false, shift);
+    // memory series values are name=value pairs starting at value[10]
+    var mem = {};
+    for (i=10; i<value.length; i++) {var pair = value[i].split('='); mem[pair[0]] = pair[1]*1;}
+    // elements without a series (e.g. a VM started after page load) are counted as System
+    var names = $.map(ramchart.series, function(s){return s.name.replace(/ /g,'_');});
+    $.each(mem, function(k,v) {if ($.inArray(k,names)<0) mem['System'] = (mem['System']||0)+v;});
+    for (i=0; i<ramchart.series.length; i++) ramchart.series[i].addPoint([timestamp, (mem[ramchart.series[i].name.replace(/ /g,'_')]||0)], false, shift);
     ramchart.redraw();
 <?endif;?>
 <?if (strpos($show,'com')!==false):?>
@@ -282,7 +290,7 @@ function ram() {
   $.post('<?=$stats?>',{cmd:'ram',graph:graph},function(string) {
     if (graph>0 && $('#tab2').is(':checked')) timers.ramtime = setTimeout(ram,interval[graph]*1000);
     if (!ramchart.series.length) {
-      $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; ramchart.addSeries(series, false);});
+      $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; series.color = memcolor[k] || memextra.shift() || '#486DBA'; ramchart.addSeries(series, false);});
     } else {
       $.each($.parseJSON(string), function(k,v) {series.data = v; ramchart.series[i++].setData(series.data, false);});
     }
@@ -454,7 +462,6 @@ $(function() {
 <?if (strpos($show,'ram')!==false):?>
   ramchart = new Highcharts.Chart({
     chart:{renderTo:'ram',events:{load:ram}},
-    colors:['#4DA74D','#E68A00','#EDC240'],
     plotOptions:{area:{stacking:'normal'}},
     title:{text:_('Memory')},
     subtitle:{text:_('RAM')},

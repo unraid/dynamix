@@ -6,7 +6,7 @@
 <!ENTITY launch "Settings/StatSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5 "8e1dd562e437af333498e1483e48bed1">
+<!ENTITY MD5 "4b8b2473ea19be79127cf6731ee30080">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" icon="area-chart" support="http://lime-technology.com/forum/index.php?topic=36543.0">
 
@@ -17,6 +17,8 @@
 - memory graph shows the same breakdown as the Dashboard: System, Docker, VM, ZFS cache, Cached and Free
 - memory elements are read from the Dashboard hook scripts, elements without data are hidden
 - memory breakdown is logged every minute for the history graphs
+- memory graph scale uses power-of-2 steps up to physical memory
+- graph tooltips show a color box for each series
 
 ###2025.11.14
 - Migrate repository to Unraid

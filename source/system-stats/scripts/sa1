@@ -18,17 +18,20 @@ umask 0022
 # Record memory used per element (ZFS cache, Docker, VM, ...) as reported by the
 # Dashboard hook scripts, sar does not collect these. Values are logged in kB.
 # One file per day of month (memDD), overwritten when a new month reaches that day
+# Runs in the background, so a slow hook script does not delay the sadc sample
 if [[ -d $SA_DIR ]]; then
-  MEMLOG=$SA_DIR/mem$(date +%d)
-  [[ -f $MEMLOG && -n $(find $MEMLOG -mmin +1500 2>/dev/null) ]] && : >$MEMLOG
-  MEMLINE=$(date +%s)
-  for HOOK in /usr/local/emhttp/plugins/*/system/*; do
-    [[ -f $HOOK && -x $HOOK ]] || continue
-    BYTES=$(timeout 10 "$HOOK" 2>/dev/null | tail -1)
-    [[ $BYTES =~ ^[0-9]+$ ]] || BYTES=0
-    MEMLINE+=" ${HOOK##*/}=$((BYTES/1024))"
-  done
-  echo "$MEMLINE" >>$MEMLOG 2>/dev/null
+  (
+    MEMLOG=$SA_DIR/mem$(date +%d)
+    [[ -f $MEMLOG && -n $(find $MEMLOG -mmin +1500 2>/dev/null) ]] && : >$MEMLOG
+    MEMLINE=$(date +%s)
+    for HOOK in /usr/local/emhttp/plugins/*/system/*; do
+      [[ -f $HOOK && -x $HOOK ]] || continue
+      BYTES=$(timeout 10 "$HOOK" 2>/dev/null | tail -1)
+      [[ $BYTES =~ ^[0-9]+$ ]] || BYTES=0
+      MEMLINE+=" ${HOOK##*/}=$((BYTES/1024))"
+    done
+    echo "$MEMLINE" >>$MEMLOG 2>/dev/null
+  ) </dev/null &>/dev/null &
 fi
 
 ENDIR=/usr/lib64/sa

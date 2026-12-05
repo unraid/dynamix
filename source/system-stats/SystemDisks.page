@@ -286,13 +286,19 @@ function cpu() {
 <?endif;?>
 <?if (strpos($show,'ram')!==false):?>
 function ram() {
-  var series = [], i = 0;
   $.post('<?=$stats?>',{cmd:'ram',graph:graph},function(string) {
     if (graph>0 && $('#tab2').is(':checked')) timers.ramtime = setTimeout(ram,interval[graph]*1000);
-    if (!ramchart.series.length) {
-      $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; series.color = memcolor[k] || memextra.shift() || '#486DBA'; ramchart.addSeries(series, false);});
+    var data = $.parseJSON(string), names = [], i = 0;
+    $.each(data, function(k,v) {names.push(k);});
+    // memory elements vary (e.g. VM only when used), rebuild the series when they change
+    var same = ramchart.series.length==names.length;
+    for (var j=0; same && j<names.length; j++) same = ramchart.series[j].name==names[j];
+    if (!same) {
+      var extra = 0;
+      while (ramchart.series.length) ramchart.series[0].remove(false);
+      $.each(data, function(k,v) {ramchart.addSeries({name:k, data:v, color:memcolor[k] || memextra[extra++] || '#486DBA'}, false);});
     } else {
-      $.each($.parseJSON(string), function(k,v) {series.data = v; ramchart.series[i++].setData(series.data, false);});
+      $.each(data, function(k,v) {ramchart.series[i++].setData(v, false);});
     }
     ramchart.redraw();
   });

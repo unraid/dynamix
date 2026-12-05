@@ -2,16 +2,31 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "dynamix.system.stats">
 <!ENTITY author "Bergware">
-<!ENTITY version   "2025.11.14">
+<!ENTITY version   "2026.12.05">
 <!ENTITY launch "Settings/StatSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5 "db0ae8fd0d57b9259df887aaa2e28b0f">
+<!ENTITY MD5 "235975d4448399139f322d13aa246ed3">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" icon="area-chart" support="http://lime-technology.com/forum/index.php?topic=36543.0">
 
 <CHANGES>
 ##Dynamix System Stats
+
+###2026.12.05
+- memory graph shows the same breakdown as the Dashboard: System, Docker, VM, ZFS cache, Cached and Free
+- memory elements are read from the Dashboard hook scripts, elements without data are hidden
+- memory breakdown is logged every minute for the history graphs
+- memory graph scale uses power-of-2 steps up to physical memory
+- graph tooltips show a color box for each series
+- history graphs show a gap where no data was collected (e.g. system down)
+- real-time graphs start filled with recorded (per minute) history instead of empty
+- real-time graphs keep their detailed samples (last 2 hours, in RAM) across page reloads
+- the selected tab, period and real-time window are kept in the URL (e.g. #system/week), so a refresh, window resize or link shows the same view
+- history graphs and the Disk Stats chart refresh again on Unraid 7 (tab buttons replaced the tab radio buttons)
+- the real-time window dropdown sits next to the period dropdown, the Reset button is removed (real-time graphs now start with history)
+- fixed: changing the real-time window to a larger size sometimes did not load the larger window
+- fixed: installing or updating the plugin while running emptied the recorded history, and an empty legacy log directory created a stray /var/sa/sa* file
 
 ###2025.11.14
 - Migrate repository to Unraid
@@ -236,17 +251,22 @@ mkdir -p $NEW
 chmod 755 $NEW
 
 # Convert legacy files
+# sadf -c writes nothing for a file already in the current format, that file is kept as is
+# (unmatched patterns are skipped, they would create a file named 'sa*')
 if [[ -d $OLD ]]; then
-  for sa in $OLD/sa* ; do
-    /usr/bin/sadf -c $sa &gt;$NEW/$(basename $sa) 2&gt;/dev/null
+  for sa in $OLD/sa[0-9][0-9] ; do
+    [[ -f $sa ]] || continue
+    /usr/bin/sadf -c $sa &gt;$NEW/${sa##*/} 2&gt;/dev/null
+    [[ -s $NEW/${sa##*/} ]] || cp -f $sa $NEW/${sa##*/}
   done
   rm -rf $OLD
 elif [[ $(ls -A $NEW|wc -l) -gt 0 ]]; then
   mkdir -p $TMP
-  for sa in $NEW/sa* ; do
-    /usr/bin/sadf -c $sa &gt;$TMP/$(basename $sa) 2&gt;/dev/null
+  for sa in $NEW/sa[0-9][0-9] ; do
+    [[ -f $sa ]] || continue
+    /usr/bin/sadf -c $sa &gt;$TMP/${sa##*/} 2&gt;/dev/null
+    [[ -s $TMP/${sa##*/} ]] &amp;&amp; mv -f $TMP/${sa##*/} $sa
   done
-  mv -f $TMP/sa* $NEW
   rm -rf $TMP
 fi
 
@@ -276,6 +296,7 @@ echo ""
 <INLINE>
 # Remove plugin related files
 rm -rf /boot/config/plugins/&name;
+rm -rf /run/&name;
 
 # Uninstall the 'source' package
 removepkg &name;

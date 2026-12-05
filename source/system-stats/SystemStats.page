@@ -59,22 +59,23 @@ function selector() {
   echo mk_option($frame, '900', _('30 minutes'));
   echo mk_option($frame, '1800', _('1 hour'));
   echo mk_option($frame, '3600', _('2 hours'));
-  echo "</select><input type='button' value='"._('Reset')."' onclick='modeller(0)'></span>";
+  echo "</select></span>";
   echo "</span>";
 }
 ?>
 <script>
 $('.tabs').append("<?=selector()?>");
-<?if ($cfg['first']):?>
-$.cookie('one','tab2',{path:'/'});
-$(function(){
-  $('span.status').show();
-  systemStats();
-});
-<?else:?>
-$('span.status').hide();
-$.removeCookie('one',{path:'/'});
-<?endif;?>
+// starting tab: from the URL hash (#disks or #system/...), otherwise the setting
+if (viewTab ? viewTab=='system' : <?=$cfg['first'] ? 'true' : 'false'?>) {
+  $.cookie('one','tab2',{path:'/'});
+  $(function(){
+    $('span.status').show();
+    systemStats();
+  });
+} else {
+  $('span.status').hide();
+  $.removeCookie('one',{path:'/'});
+}
 </script>
 <?if ($cpu):?>
 <span id='cpu' class='<?=$tag1?>'></span>

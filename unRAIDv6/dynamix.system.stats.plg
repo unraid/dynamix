@@ -2,16 +2,24 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "dynamix.system.stats">
 <!ENTITY author "Bergware">
-<!ENTITY version   "2025.11.14">
+<!ENTITY version   "2026.12.05">
 <!ENTITY launch "Settings/StatSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5 "db0ae8fd0d57b9259df887aaa2e28b0f">
+<!ENTITY MD5 "22c91422ad7848aa8b7cae987696097c">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" icon="area-chart" support="http://lime-technology.com/forum/index.php?topic=36543.0">
 
 <CHANGES>
 ##Dynamix System Stats
+
+###2026.12.05
+- memory graph shows the same breakdown as the Dashboard: System, Docker, VM, ZFS cache, Cached and Free
+- memory elements are read from the Dashboard hook scripts, elements without data are hidden
+- memory breakdown is logged every minute for the history graphs
+- memory graph scale uses power-of-2 steps up to physical memory
+- graph tooltips show a color box for each series
+- history graphs show a gap where no data was collected (e.g. system down)
 
 ###2025.11.14
 - Migrate repository to Unraid

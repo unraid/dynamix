@@ -65,16 +65,17 @@ function selector() {
 ?>
 <script>
 $('.tabs').append("<?=selector()?>");
-<?if ($cfg['first']):?>
-$.cookie('one','tab2',{path:'/'});
-$(function(){
-  $('span.status').show();
-  systemStats();
-});
-<?else:?>
-$('span.status').hide();
-$.removeCookie('one',{path:'/'});
-<?endif;?>
+// starting tab: from the URL hash (#disks or #system/...), otherwise the setting
+if (viewTab ? viewTab=='system' : <?=$cfg['first'] ? 'true' : 'false'?>) {
+  $.cookie('one','tab2',{path:'/'});
+  $(function(){
+    $('span.status').show();
+    systemStats();
+  });
+} else {
+  $('span.status').hide();
+  $.removeCookie('one',{path:'/'});
+}
 </script>
 <?if ($cpu):?>
 <span id='cpu' class='<?=$tag1?>'></span>

@@ -97,6 +97,21 @@ function bar_color($val) {
 <script>
 var graph = <?=$graph?>;
 var frame = <?=$frame?>;
+// the current view is kept in the URL hash, so a reload, a window resize or a link shows the same view:
+// #disks, #system/<period> or #system/realtime/<window>, e.g. #system/week or #system/realtime/30m
+var periods = {0:'realtime',1:'day',2:'2days',3:'3days',7:'week',14:'2weeks',21:'3weeks',31:'month',3653:'all'};
+var windows = {15:'30s',30:'1m',60:'2m',150:'5m',300:'10m',900:'30m',1800:'1h',3600:'2h'};
+var view = decodeURIComponent(location.hash.substring(1)).toLowerCase().split('/');
+var viewTab = view[0]=='disks' || view[0]=='system' ? view[0] : '';
+$.each(periods,function(key,name){if (name==view[1]) graph = key*1;});
+$.each(windows,function(key,name){if (name==view[2]) frame = key*1;});
+function systemTab() {
+  return $('#tab2').is(':checked') || $('#tab2').attr('aria-selected')=='true';
+}
+function saveView() {
+  var hash = systemTab() ? 'system/'+periods[graph]+(graph==0 ? '/'+windows[frame] : '') : 'disks';
+  try {history.replaceState(null,'',location.pathname+location.search+'#'+hash);} catch(e) {}
+}
 var syschart,cpuchart,ramchart,comchart,hddchart;
 var interval = {1:60, 2:120, 3:300, 7:600, 14:1200, 21:1800, 31:3600, 3653:7200};
 var memcolor = {'Free':'#1F6B2E', 'Cached':'#4DA74D', 'ZFS cache':'#BDE5F8', 'Docker':'#E68A00', 'VM':'#B8501A', 'System':'#EDC240'};
@@ -140,6 +155,7 @@ function setChart() {
 }
 function modeller(period) {
   graph = period;
+  saveView();
   clearTimeout(timers.rtstime);
 <?if (strpos($show,'cpu')!==false):?>
   clearTimeout(timers.cputime); setTimeout(cpu);
@@ -158,6 +174,7 @@ function modeller(period) {
 function resizer(time) {
   var grow = time>frame, now = new Date().getTime();
   frame = time;
+  saveView();
   $.each([cpuchart,ramchart,comchart,hddchart],function(i,chart){if (chart) {trim(chart,now); chart.redraw();}});
   // a larger window is filled with recorded history again
   if (grow && graph==0) $.each(['cpu','ram','com','hdd'],function(i,name){if (typeof window[name]=='function') window[name]();});
@@ -336,11 +353,19 @@ function getWidth(full) {
   return full ? width : (width-<?=6*$cols?>)/<?=($cols+1)?>;
 }
 $(function() {
-  $(window).resize(function(){location=location});
+  // reload() keeps the hash, assigning location would only jump to it
+  $(window).resize(function(){location.reload();});
+  $(window).on('hashchange',function(){location.reload();});
 <?if ($show):?>
-  $('#tab1').bind({click:function(){$('span.status').hide();diskStats();}});
-  $('#tab2').bind({click:function(){$('span.status').show();systemStats();}});
+  // show the view from the URL hash
+  $('#selector select').val(graph);
+  $('#monitor select').val(frame);
+  saveView();
+  $('#tab1').bind({click:function(){$('span.status').hide();diskStats();saveView();}});
+  $('#tab2').bind({click:function(){$('span.status').show();systemStats();saveView();}});
   setChart();
+<?else:?>
+  saveView();
 <?endif;?>
   $('#totalarray').animate({width:'<?=$arraypercent?>%'}, 1500);
   Highcharts.setOptions({

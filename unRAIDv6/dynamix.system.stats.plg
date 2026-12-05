@@ -6,7 +6,7 @@
 <!ENTITY launch "Settings/StatSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5 "92a4e8c284f8184bee9313f2642844c2">
+<!ENTITY MD5 "37412429bf6825aaaedefbc405d87c1c">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" icon="area-chart" support="http://lime-technology.com/forum/index.php?topic=36543.0">
 
@@ -23,6 +23,7 @@
 - real-time graphs start filled with recorded (per minute) history instead of empty
 - real-time graphs keep their detailed samples (last 2 hours, in RAM) across page reloads
 - the selected tab, period and real-time window are kept in the URL (e.g. #system/week), so a refresh, window resize or link shows the same view
+- history graphs and the Disk Stats chart refresh again on Unraid 7 (tab buttons replaced the tab radio buttons)
 
 ###2025.11.14
 - Migrate repository to Unraid

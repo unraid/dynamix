@@ -195,7 +195,7 @@ $input = [];
 $output = [];
 $json = [];
 $select = [1=>60, 2=>120, 3=>300, 7=>600, 14=>1200, 21=>1800, 31=>3600, 3653=>7200];
-$logs = glob('/var/sa/sa*',GLOB_NOSORT);
+$logs = glob('/var/sa/sa[0-9][0-9]',GLOB_NOSORT);
 $days = count($logs);
 $graph = $_POST['graph']??0;
 // realtime view: prefill the sliding window with the last <seconds> of recorded (per minute) samples

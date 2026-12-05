@@ -11,3 +11,6 @@ div.rightbar{float:right;line-height:16px;width:12%}
 .graph2.last{margin-bottom:0}
 .graph3{float:left;margin:20px 6px 20px 0}
 .graph3.last{margin-right:0}
+#selector select,#monitor select{width:13rem;min-width:0}
+.tabs span.status{display:flex;align-items:center;gap:1rem;white-space:nowrap}
+#monitor{order:-1}

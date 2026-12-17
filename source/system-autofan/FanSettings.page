@@ -29,7 +29,8 @@ function parse_autofan_cfg($plugin,$index) {
   return file_exists($rom) ? array_replace_recursive($cfg, parse_ini_file($rom)) : $cfg;
 }
 
-$index  = $_POST['index']?:'';
+$index  = $_POST['index']??'';
+$index  = is_string($index) && ctype_digit($index) && $index>0 ? $index : '';
 $cfg    = parse_autofan_cfg($plugin,$index);
 $sName  = "autofan";
 $fName  = "$docroot/plugins/$plugin/scripts/$sName";
@@ -53,7 +54,7 @@ function list_pwm() {
   exec("find /sys/devices -type f -iname 'pwm[0-9]' -exec dirname \"{}\" +|uniq", $chips);
   foreach ($chips as $chip) {
     $name = is_file("$chip/name") ? file_get_contents("$chip/name") : '';
-    foreach (preg_grep("/pwm\d+$/", scan_dir($chip)) as $pwm) $out[] = ['chip'=>$name, 'name'=>end(explode('/',$pwm)), 'sensor'=>$pwm];
+    foreach (preg_grep("/pwm\d+$/", scan_dir($chip)) as $pwm) $out[] = ['chip'=>$name, 'name'=>basename($pwm), 'sensor'=>$pwm];
   }
   return $out;
 }
@@ -89,7 +90,7 @@ function detectFan() {
   if (pwm) {
     $('input[name=fan]').val('_(Please wait)_...');
     $('#fan').prop('disabled',true);
-    $.get('/plugins/<?=$plugin;?>/include/SystemFan.php',{op:'detect', pwm:pwm},function(data) {
+    $.post('/plugins/<?=$plugin;?>/include/SystemFan.php',{op:'detect', pwm:pwm},function(data) {
       $('input[name=fan]').val(data).trigger('change');
       $('#fan').prop('disabled',false);
       if (data) {
@@ -105,7 +106,7 @@ function detectFanLow() {
   if (pwm && fan) {
     $('input[name=pwm]').val('_(Please wait)_...');
     $('#pwm').prop('disabled',true);
-    $.get('/plugins/<?=$plugin;?>/include/SystemFan.php',{op:'pwm',pwm:pwm,fan:fan},function(data) {
+    $.post('/plugins/<?=$plugin;?>/include/SystemFan.php',{op:'pwm',pwm:pwm,fan:fan},function(data) {
       $('input[name=pwm]').val(data).prop('placeholder','').trigger('change');
       $('#pwm').prop('disabled',false);
     });
@@ -154,10 +155,16 @@ _(PWM controller)_:
   </select>
 
 _(PWM fan)_:
-: <input type="text" name="fan" value="<?=$cfg['fan']??''?>" placeholder="_(Click DETECT)_"><input type="button" id="fan" value="_(Detect)_" onclick="detectFan()" style="margin:0">
+: <span class="inline-block">
+    <input type="text" name="fan" value="<?=$cfg['fan']??''?>" placeholder="_(Click DETECT)_">
+    <input type="button" id="fan" value="_(Detect)_" onclick="detectFan()" style="margin:0">
+  </span>
 
 _(Minimum PWM value)_:
-: <input type="text" name="pwm" value="<?=$cfg['pwm']??''?>" placeholder=""><input type="button" id="pwm" value="_(Detect)_" onclick="detectFanLow()" style="margin:0" <?=isset($cfg['fan'])?'':'disabled'?>>
+: <span class="inline-block">
+    <input type="text" name="pwm" value="<?=$cfg['pwm']??''?>" placeholder="">
+    <input type="button" id="pwm" value="_(Detect)_" onclick="detectFanLow()" style="margin:0" <?=isset($cfg['fan'])?'':'disabled'?>>
+  </span>
 
 _(Low temperature threshold)_ (&deg;<?=$display['unit']?>):
 : <input type="number" name="low" min="0" max="200" value="<?=temp_val($cfg['low'])??''?>">
@@ -182,7 +189,10 @@ _(Exclude drives)_:
   </select>
 
 <input type="submit" name="#default" value="_(Default)_">
-: <input type="submit" name="#apply" value="_(Apply)_"><input type="button" value="_(Done)_" onclick="done()">
+: <span class="inline-block">
+    <input type="submit" name="#apply" value="_(Apply)_">
+    <input type="button" value="_(Done)_" onclick="done()">
+  </span>
 </form>
 
 <form name="updatepwm" method="POST" style="display:none">

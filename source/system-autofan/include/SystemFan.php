@@ -28,15 +28,21 @@ function list_fan() {
   exec("find /sys/devices -type f -iname 'fan[0-9]_input' -exec dirname \"{}\" +|uniq", $chips);
   foreach ($chips as $chip) {
     $name = is_file("$chip/name") ? file_get_contents("$chip/name") : false;
-    if ($name) foreach (preg_grep("/fan\d+_input/", scan_dir($chip)) as $fan) $out[] = ['chip'=>$name, 'name'=>end(explode('/',$fan)), 'sensor'=>$fan , 'rpm'=>file_get_contents($fan)];
+    if ($name) foreach (preg_grep("/fan\d+_input/", scan_dir($chip)) as $fan) $out[] = ['chip'=>$name, 'name'=>basename($fan), 'sensor'=>$fan , 'rpm'=>file_get_contents($fan)];
   }
   return $out;
 }
 
-switch ($_GET['op']??'') {
+function sensor($path,$name) {
+  // only accept existing sensor files of the system
+  $path = is_string($path) && strpos($path,"\0")===false ? realpath($path) : false;
+  return $path && is_file($path) && preg_match("#^/sys/devices/(.+/)?$name$#D",$path) ? $path : '';
+}
+
+switch ($_POST['op']??'') {
 case 'detect':
-  $pwm = $_GET['pwm']??'';
-  if (is_file($pwm)) {
+  $pwm = sensor($_POST['pwm']??'','pwm\d+');
+  if ($pwm) {
     $default_method = file_get_contents($pwm."_enable");
     $default_rpm    = file_get_contents($pwm);
     file_put_contents($pwm."_enable", "1");
@@ -57,12 +63,12 @@ case 'detect':
   }
   break;
 case 'pwm':
-  $pwm = $_GET['pwm']??'';
-  $fan = $_GET['fan']??'';
-  if (is_file($pwm) && is_file($fan)) {
+  $pwm = sensor($_POST['pwm']??'','pwm\d+');
+  $fan = sensor($_POST['fan']??'','fan\d+_input');
+  if ($pwm && $fan) {
     $autofan = "$docroot/plugins/$plugin/scripts/rc.autofan";
     exec("$autofan stop >/dev/null");
-    $fan_min = explode("_", $fan)[0]."_min";
+    $fan_min = preg_replace('/_input$/','_min',$fan);
     $default_method = file_get_contents($pwm."_enable");
     $default_pwm = file_get_contents($pwm);
     $default_fan_min = file_get_contents($fan_min);

@@ -244,7 +244,11 @@ _(Array fan speed)_:
 :end
 
 &nbsp;
-: <input type="submit" value="_(Apply)_"><input type="button" value="_(Done)_" onclick="done()"><?if (!$disabled):?><input type="submit" name="rescan" value="_(Rescan)_"><?endif;?>
+: <span class="inline-block">
+    <input type="submit" value="_(Apply)_">
+    <input type="button" value="_(Done)_" onclick="done()">
+    <?if (!$disabled):?><input type="submit" name="rescan" value="_(Rescan)_"><?endif;?>
+  </span>
 
 :temp_rescan_plug:
 > 'Rescan' refreshes the selection list and can be used when new probes are available, e.g. a new fan probe has been installed.

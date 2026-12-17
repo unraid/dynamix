@@ -21,8 +21,10 @@ $plex = $ppid = $ipv4 = $ipv6 = $mounts = "";
 if (is_file('/var/run/dockerd.pid')) {
   if ($plex = exec("docker ps --format='{{.Names}}'|grep -Pim1 '^(plex|plexmediaserver|pms)$'")) {
     $ppid = exec("docker inspect --format='{{.State.Pid}}' $plex 2>/dev/null");
-    $ipv4 = exec("docker inspect --format='{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $plex 2>/dev/null");
-    $ipv6 = exec("docker inspect --format='{{range .NetworkSettings.Networks}}{{.GlobalIPv6Address}}{{end}}' $plex 2>/dev/null");
+    $ipv4 = exec("docker inspect --format='{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $plex 2>/dev/null");
+    $ipv4 = explode(' ',trim($ipv4))[0]; // use first network only
+    $ipv6 = exec("docker inspect --format='{{range .NetworkSettings.Networks}}{{.GlobalIPv6Address}} {{end}}' $plex 2>/dev/null");
+    $ipv6 = explode(' ',trim($ipv6))[0];
     $mounts = substr(exec("docker inspect --format='{{range .Mounts}}{{.Source}}:{{.Destination}}|{{end}}' $plex 2>/dev/null"),0,-1);
   }
 }
@@ -36,7 +38,14 @@ function streamList() {
 <?endif;?>
   });
 }
-$(streamList);
+$(function() {
+  streamList();
+  // table rows are refreshed continuously, hence bind to the table body
+  $('#streams').on('click','.stream-kill',function(e) {
+    e.preventDefault();
+    $.post('/plugins/<?=$plugin?>/include/StreamKill.php',{pid:$(this).attr('data-pid')});
+  });
+});
 </script>
 <table class='share_status'>
 <thead><tr><td width='14%'>_(Host)_</td><td width='14%'>_(User)_</td><td width='9%'>_(Share)_</td><td width='5%'>_(Type)_</td><td width='auto'>_(Stream)_</td><td width='8%'>_(Playtime)_</td><td width='8%'>_(Size)_</td><td width='3%' style='text-align:center'>_(Halt)_</td></tr></thead>

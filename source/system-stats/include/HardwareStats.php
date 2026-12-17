@@ -102,7 +102,8 @@ case 'rts':
   $hdd = '$2=="tps"';
   $ram = '$2=="kbmemfree"';
   $com = '$2=="'.($_POST['port']??'').'"';
-  exec("sar 1 1 -u -b -r -n DEV|grep -a '^A'|tr -d '\\0'|awk '$cpu {u=$3;n=$4;s=$5;}; $hdd {getline;r=$6;w=$7;}; $ram {getline;f=$2;c=$6+$7;d=$4;}; $com {x=$5;y=$6;} END{print u,n,s{$nl}r,w{$nl}f,c,d{$nl}x,y}'",$data);
+  // network values default to 0 when the port is not found, so the values after them keep their position
+  exec("sar 1 1 -u -b -r -n DEV|grep -a '^A'|tr -d '\\0'|awk 'BEGIN{x=y=0}; $cpu {u=$3;n=$4;s=$5;}; $hdd {getline;r=$6;w=$7;}; $ram {getline;f=$2;c=$6+$7;d=$4;}; $com {x=$5;y=$6;} END{print u,n,s{$nl}r,w{$nl}f,c,d{$nl}x,y}'",$data);
   // append memory series values (kB) as name=value pairs, spaces in names replaced by '_'
   $hooks = mem_hooks();
   $info = meminfo();

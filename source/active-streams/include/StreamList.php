@@ -18,16 +18,24 @@ $_SERVER['REQUEST_URI'] = 'activestreams';
 require_once "$docroot/webGui/include/Translations.php";
 require_once "$docroot/webGui/include/Helpers.php";
 
+// only accept names which docker accepts as container name
 $plex   = $_POST['plex']??'';
+if (!is_string($plex) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*$/D',$plex)) $plex = '';
 $ppid   = $_POST['pid']??'';
-$ipv4   = isset($_POST['ipv4']) ? "-i@{$_POST['ipv4']}" : "";
-$ipv6   = isset($_POST['ipv6']) ? "-i@[{$_POST['ipv6']}]" : "";
+if (!is_string($ppid) || !ctype_digit($ppid)) $ppid = '';
+$ipv4   = filter_var($_POST['ipv4']??'',FILTER_VALIDATE_IP,FILTER_FLAG_IPV4);
+$ipv6   = filter_var($_POST['ipv6']??'',FILTER_VALIDATE_IP,FILTER_FLAG_IPV6);
+$ipv4   = $ipv4 ? "-i@$ipv4" : "";
+$ipv6   = $ipv6 ? "-i@[$ipv6]" : "";
 $filter = $plex ? "^(smbd|$plex)" : "^smbd";
 $mounts = explode('|',urldecode($_POST['mounts']??''));
 $cfg    = array_map('trim',parse_plugin_cfg($plugin));
 
 extract(parse_plugin_cfg("dynamix",true));
 
+function esc($text) {
+  return htmlspecialchars((string)$text,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+}
 function strip_port($host) {
   if ($host[0]=='[') {
     return substr($host,1,strpos($host,']')-1);
@@ -47,7 +55,7 @@ function remap($cmd,&$file) {
   global $plex,$mounts;
   if (!$plex || strpos($cmd,$plex)!==0) return;
   foreach ($mounts as $mount) {
-    [$source,$container] = explode(':',$mount);
+    [$source,$container] = array_pad(explode(':',$mount),2,'');
     if (!$container) continue;
     if (strpos($file,$container)===0) {$file = substr_replace($file,$source,0,strlen($container)); return;}
   }
@@ -67,7 +75,7 @@ foreach ($smb as $row) {
     $asset[] = ['pid'=>$pid, 'file'=>str_replace('   ','/',substr($file,0,-27)), 'date'=>substr($file,-20)];
   }
 }
-if ($plex && $ppid) {
+if ($plex && $ppid && ($ipv4 || $ipv6)) {
   exec("nsenter -t $ppid -n lsof -OwlPn $ipv4 $ipv6 -sTCP:ESTABLISHED|awk 'NR>1 && \$9~/:443$/{print \$2,substr(\$9,index(\$9,\"->\")+2)}'",$lsof);
   $lsof = array_unique(array_map('strip_port',$lsof));
   foreach ($lsof as $row) {
@@ -81,16 +89,16 @@ foreach ($data as $row) {
   $stream = "$pid $file";
   if (!in_array($stream,$streams,true)) {
     $streams[] = $stream;
-    [$d1,$d2,$d3,$share,$title] = explode('/',$file,5);
+    [$d1,$d2,$d3,$share,$title] = array_pad(explode('/',$file,5),5,'');
     $key = array_search($pid,array_column($network,'pid'));
     if ($plex && strpos($cmd,$plex)===0) {
       $key = array_search($pid,array_column($hosts,'pid'));
       $user = $plex;
-      $host = $hosts[$key]['ip'] ?: _('unknown');
+      $host = ($key!==false ? $hosts[$key]['ip'] : '') ?: _('unknown');
     } elseif ($key!==false) {
       $user = $network[$key]['user'];
       $host = $network[$key]['host'];
-      $user = $cfg[str_replace('.','_',$host)] ?: $user;
+      $user = ($cfg[str_replace('.','_',$host)]??'') ?: $user;
     } else {
       $user = $host = 'unknown';
     }
@@ -100,10 +108,10 @@ foreach ($data as $row) {
       $time = playtime($now-strtotime("{$date[$c-3]} {$date[$c-4]} {$date[$c-1]} {$date[$c-2]}"));
     } else $time = 'unavailable';
     $file = pathinfo($title);
-    echo "<tr><td>$host</td><td>$user</td><td>$share</td>";
-    echo "<td><div class='icon-file icon-".strtolower($file['extension'])."' style='margin-left:6px;'></div></td>";
-    echo "<td>".str_replace('/',' &bullet; ',$file['dirname'])." &bullet; {$file['filename']}</td><td>$time</td><td>".my_scale($size,$unit,null,-1)." $unit</td>";
-    echo "<td style='text-align:center'><a href='/plugins/dynamix.active.streams/include/StreamKill.php?pid=$pid' target='progressFrame'><i class='fa fa-square' title='"._('Stop stream')."'></i></a></td></tr>";
+    echo "<tr><td>".esc($host)."</td><td>".esc($user)."</td><td>".esc($share)."</td>";
+    echo "<td><div class='icon-file icon-".esc(strtolower($file['extension']??''))."' style='margin-left:6px;'></div></td>";
+    echo "<td>".str_replace('/',' &bullet; ',esc($file['dirname']??''))." &bullet; ".esc($file['filename'])."</td><td>$time</td><td>".my_scale($size,$unit,null,-1)." $unit</td>";
+    echo "<td style='text-align:center'><a href='#' class='stream-kill' data-pid='".esc($pid)."'><i class='fa fa-square' title='"._('Stop stream')."'></i></a></td></tr>";
   }
 }
 if (!$streams) echo "<tr><td colspan='8' style='text-align:center;padding-top:12px'><em>"._('No active streams')."</em></td></tr>";

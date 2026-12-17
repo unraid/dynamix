@@ -3,17 +3,22 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "dynamix.active.streams">
 <!ENTITY author    "Bergware">
-<!ENTITY version   "2025.11.14">
+<!ENTITY version   "2026.12.16">
 <!ENTITY launch    "Tools/ActiveStreams">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source    "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5       "56e9636561c78cfb8a5cf6aa098691c7">
+<!ENTITY MD5       "5c4aee75ab123590cecb6fcc8470fd46">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.9.0">
 
 <CHANGES>
 ##Dynamix Active Streams
+
+###2026.12.16
+- Security and stability improvements
+- fixed overlapping columns in the streams table
+- fixed PHP warnings
 
 ###2025.11.14
 - Migrate repository to Unraid

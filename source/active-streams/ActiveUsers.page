@@ -39,7 +39,7 @@ $(function() {
   });});
 });
 function nameList() {
-  $('#names').load('/plugins/<?=$plugin?>/include/NameList.php','plex=<?=$plex?>');
+  $('#names').load('/plugins/<?=$plugin?>/include/NameList.php',{plex:'<?=$plex?>'});
 }
 $(function() {
   nameList();

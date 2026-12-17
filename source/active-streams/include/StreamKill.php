@@ -10,5 +10,10 @@
  */
 ?>
 <?
-if (isset($_GET['pid'])) exec("kill ".$_GET['pid']);
+$pid = $_POST['pid']??'';
+if (is_string($pid) && ctype_digit($pid) && $pid>1) {
+  // only stop processes which belong to a stream
+  $name = trim((string)@file_get_contents("/proc/$pid/comm"));
+  if (preg_match('/^(smbd|plex)/i',$name)) exec("kill $pid");
+}
 ?>

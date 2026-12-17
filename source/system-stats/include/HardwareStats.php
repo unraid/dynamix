@@ -92,7 +92,7 @@ case 'sum':
     $arrayfree += $disk['fsFree']*1024;
   }
   $arrayused = $arraysize-$arrayfree;
-  $freepercent = $normal ? round(100*$arrayfree/$arraysize) : 100;
+  $freepercent = $normal && $arraysize>0 ? round(100*$arrayfree/$arraysize) : 100;
   $arraypercent = 100-$freepercent;
   $data = [];
   $data[] = "mybar ".bar_color($arraypercent)." align-left";
@@ -143,7 +143,7 @@ case 'sys':
       foreach ($series as $label) $output[$label][] = $point[$i++];
     }
   }
-  foreach ($series as $label) $json[] = '"'.$label.'":['.implode(',', $output[$label]).']';
+  foreach ($series as $label) $json[] = '"'.$label.'":['.implode(',', $output[$label]??[]).']';
   echo '{'.implode(',', $json).'}';
   exit;
 case 'rts':

@@ -342,5 +342,8 @@ foreach ($data as $disk) {
 </table>
 
 <input type="submit" name="#default" value="_(Default)_" onclick="$('input[class^=disk]').prop('checked',false)">
-: <input type="submit" name="#apply" value="_(Apply)_"><input type="button" value="_(Done)_" onclick="done()">
+: <span class="inline-block">
+    <input type="submit" name="#apply" value="_(Apply)_">
+    <input type="button" value="_(Done)_" onclick="done()">
+  </span>
 </form>

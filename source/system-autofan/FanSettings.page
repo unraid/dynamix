@@ -29,7 +29,8 @@ function parse_autofan_cfg($plugin,$index) {
   return file_exists($rom) ? array_replace_recursive($cfg, parse_ini_file($rom)) : $cfg;
 }
 
-$index  = $_POST['index']?:'';
+$index  = $_POST['index']??'';
+$index  = is_string($index) && ctype_digit($index) && $index>0 ? $index : '';
 $cfg    = parse_autofan_cfg($plugin,$index);
 $sName  = "autofan";
 $fName  = "$docroot/plugins/$plugin/scripts/$sName";
@@ -89,7 +90,7 @@ function detectFan() {
   if (pwm) {
     $('input[name=fan]').val('_(Please wait)_...');
     $('#fan').prop('disabled',true);
-    $.get('/plugins/<?=$plugin;?>/include/SystemFan.php',{op:'detect', pwm:pwm},function(data) {
+    $.post('/plugins/<?=$plugin;?>/include/SystemFan.php',{op:'detect', pwm:pwm},function(data) {
       $('input[name=fan]').val(data).trigger('change');
       $('#fan').prop('disabled',false);
       if (data) {
@@ -105,7 +106,7 @@ function detectFanLow() {
   if (pwm && fan) {
     $('input[name=pwm]').val('_(Please wait)_...');
     $('#pwm').prop('disabled',true);
-    $.get('/plugins/<?=$plugin;?>/include/SystemFan.php',{op:'pwm',pwm:pwm,fan:fan},function(data) {
+    $.post('/plugins/<?=$plugin;?>/include/SystemFan.php',{op:'pwm',pwm:pwm,fan:fan},function(data) {
       $('input[name=pwm]').val(data).prop('placeholder','').trigger('change');
       $('#pwm').prop('disabled',false);
     });

@@ -3,17 +3,20 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "dynamix.system.autofan">
 <!ENTITY author    "Bergware/gfjardim">
-<!ENTITY version   "2025.11.14">
+<!ENTITY version   "2026.12.16">
 <!ENTITY launch    "Settings/FanSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source    "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5       "bc97a82871229d183f6d6a505897b483">
+<!ENTITY MD5       "78cd9c9d781360f80097606d6c7819db">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.9.0">
 
 <CHANGES>
 ##Dynamix System Autofan
+
+###2026.12.16
+- Security and stability improvements
 
 ###2025.11.14
 - Migrate repository to Unraid

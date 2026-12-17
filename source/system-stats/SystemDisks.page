@@ -32,7 +32,7 @@ $cols   = $cfg['cols'];
 $pools  = $pools ?? ['cache'];
 $offset = $text=='left' ? 6 : -6;
 $index  = $text=='left' ? 2 : 0;
-$parity = $arraysize = $arrayfree = 0;
+$parity = $arraysize = $arrayfree = $arraypercent = 0;
 $series = $sizes = [];
 $gap    = 0.18;
 $height = 50;

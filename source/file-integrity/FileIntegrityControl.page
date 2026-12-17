@@ -2,7 +2,7 @@ Menu="Integrity"
 Title="File Integrity Control"
 ---
 <?PHP
-/* Copyright 2012-2023, Bergware International.
+/* Copyright 2012-2025, Bergware International.
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License version 2,
@@ -40,32 +40,6 @@ $runningTasks = [];
 $command = "ps -o args -C bunker|gawk 'match(\$0,/\/mnt\/disk([0-9]*)|\/disk([0-9]*)\.export\.\S+\.hash\$/,d){print substr(\$3,2,1) d[1]d[2]}'";
 exec($command, $runningTasks);
 ?>
-<style>
-tr[id^=row]{height:44px;line-height:24px}
-input.thin{margin:1px;}
-span.running{background-color:#FF9E9E;}
-span.green-button{padding:2px 6px;margin-right:6px;border-radius:4px;border:1px solid #6FA239;}
-span.orange-button{padding:2px 6px;margin-right:6px;border-radius:4px;border:1px solid #FF9900;}
-span.red-button{padding:2px 6px;margin-right:6px;border-radius:4px;border:1px solid #CC0000;}
-.blue-text{color:#00529B;}
-.usage-disk{height:auto}
-.usage-disk>span:first-child{height:auto;padding:0}
-.tablesorter a{cursor:pointer;color:red;}
-.fa-refresh{animation: rotate 1.5s linear infinite;}
-@keyframes rotate{to{ transform: rotate(360deg);}}
-table.share_status{white-space:nowrap;margin-top:12px}
-table.share_status thead tr:first-child td{font-size:1.2rem;letter-spacing:1px;text-transform:uppercase;color:#82857e;border-bottom:1px solid #606e7f}
-table.share_status tr>td{text-align:left;padding-left:12px}
-table.share_status tr>td+td{padding-left:0}
-table.share_status tbody tr{border-bottom:1px solid #0c0f0b}
-table.share_status:not(.dashboard) tbody tr:hover td{background-color:rgba(255,255,255,0.05)}
-table.share_status tbody tr:last-child td{border-bottom:1px solid #606e7f}
-table.share_status tbody tr.alert{color:#f0000c}
-table.share_status tbody tr.warn{color:#e68a00}
-table.share_status.fixed tr>td+td{min-width:39px;font-size:1.1rem;text-align:center;padding:0}
-table.share_status.table{margin-top:36px}
-table.share_status.table tr>td{width:50%}
-</style>
 <script>
 var disks = [];
 var bunker = [];
@@ -220,7 +194,7 @@ _(Excluded files)_:
 > This is the list of excluded files as selected on the settings page. Make sure it is correct before you perform any commands on this page.
 :end
 
-<table class="share_status fixed" onclick="toggleCommandHelp()" style="margin:20px 0;cursor:help">
+<table class="share_status" onclick="toggleCommandHelp()">
 <?
 $row1 = $row2 = [];
 foreach ($data as $disk) {
@@ -228,10 +202,10 @@ foreach ($data as $disk) {
   $row2[] = "<td><input type='checkbox' name='{$disk['name']}' class='selection' onchange='updateList(this.checked,this.name)'></td>";
 }
 $x = 28-count($row1);
-echo "<thead><tr><td id='delayed' style='width:10%'></td>";
+echo "<thead><tr><td id='delayed'></td>";
 echo implode('',$row1);
 echo str_repeat("<td>-</td>", $x);
-echo "</tr></thead><tbody><tr><td style='font-weight:bold'>"._('Disk selection')."</td>";
+echo "</tr></thead><tbody><tr><td>"._('Disk selection')."</td>";
 echo implode('',$row2);
 echo str_repeat("<td></td>", $x);
 echo "</tr></tbody><tbody id='disk-status'></tbody>";
@@ -290,10 +264,12 @@ _(Include duplicate file hashes in **Find** command)_ &nbsp;<input type='checkbo
 </form>
 
 <table class='tablesorter'>
-<thead style='visibility:hidden'><tr><th style='width:56px'></th><th style='width:330px'></th><th></th><th></th><th style='width:50px'></th></tr></thead>
-</tbody>
+<thead style='visibility:hidden'><tr><th style='width:90px'></th><th style='width:330px'></th><th></th><th></th><th style='width:50px'></th></tr></thead>
+<tbody>
 <?foreach ($data as $disk):?>
-<tr id='row<?=$disk['idx']?>' style='display:none'><td><?=_(my_disk($disk['name']),3)?></td><td><div class='usage-disk'><span id='<?=$disk['name']?>' style='width:0'></span></div></td><td id='count<?=$disk['idx']?>'></td><td id='eta<?=$disk['idx']?>'></td><td id='button<?=$disk['idx']?>'></td></tr>
+<tr id='row<?=$disk['idx']?>'>
+<td><?=_(my_disk($disk['name']),3)?></td>
+<td><div class='usage-disk'><span id='<?=$disk['name']?>' style='width:0'></span></div></td><td id='count<?=$disk['idx']?>'></td><td id='eta<?=$disk['idx']?>'></td><td id='button<?=$disk['idx']?>'></td></tr>
 <?endforeach;?>
 </tbody>
 </table>

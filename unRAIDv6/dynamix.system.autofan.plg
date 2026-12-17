@@ -7,7 +7,7 @@
 <!ENTITY launch    "Settings/FanSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source    "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5       "78cd9c9d781360f80097606d6c7819db">
+<!ENTITY MD5       "ee23a80a6bb087f6019822d5c0b13bbc">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.9.0">
@@ -17,6 +17,10 @@
 
 ###2026.12.16
 - Security and stability improvements
+- fixed fan being switched off on internal boot installs
+- fixed NVMe temperatures not being read (fans may run faster on systems with NVMe drives)
+- fixed autofan running with default settings after a stale lockfile
+- fixed PHP warnings on the settings page
 
 ###2025.11.14
 - Migrate repository to Unraid

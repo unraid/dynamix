@@ -26,9 +26,32 @@ script=autofan
 execute=/usr/local/emhttp/plugins/$plugin/scripts/$script
 cfg_path=/boot/config/plugins/$plugin
 
+# The kernel can number a controller differently after a reboot (hwmonN, and .NNNN for USB devices).
+# When a saved path no longer exists, find the same file of the same device under its new number.
+current_path() {
+  local path=$1 match
+  if [[ -n $path && ! -e $path ]]; then
+    match=($(compgen -G "$(sed -r 's#/hwmon/hwmon[0-9]+/#/hwmon/hwmon*/#;s#(:[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4})\.[0-9A-Fa-f]{4}/#\1.*/#' <<<"$path")"))
+    [[ ${#match[@]} -eq 1 ]] && path=${match[0]}
+  fi
+  echo "$path"
+}
+
+# read the settings of one fan, with its current sensor paths
+read_cfg() {
+  local saved_controller saved_fan
+  source $1
+  saved_controller=$controller
+  saved_fan=$fan
+  controller=$(current_path "$controller")
+  fan=$(current_path "$fan")
+  [[ -n $saved_controller ]] && options=${options//"$saved_controller"/$controller}
+  [[ -n $saved_fan ]] && options=${options//"$saved_fan"/$fan}
+}
+
 autofan.start() {
   for cfg in $cfg_path/$plugin*.cfg; do
-    source $cfg
+    read_cfg $cfg
     if [[ $service == 1 ]]; then
       $execute $options 1>/dev/null 2>&1
       echo "$script started"
@@ -38,7 +61,7 @@ autofan.start() {
 
 autofan.stop() {
   for cfg in $cfg_path/$plugin*.cfg; do
-    source $cfg
+    read_cfg $cfg
     $execute -c $controller -f $fan -q 1>/dev/null 2>&1
     timer=5
     until [[ -z $(pgrep -f $execute) || $timer -eq 0 ]]; do
@@ -53,7 +76,7 @@ autofan.stop() {
 
 autofan.speed() {
   for cfg in $cfg_path/$plugin*.cfg; do
-    source $cfg
+    read_cfg $cfg
     [[ -f $controller && $(cat $fan) -gt 0 ]] &&  echo -n "$(($(($(cat $controller)*100))/255)) " || echo -n "0 "
   done
 }

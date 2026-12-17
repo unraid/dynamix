@@ -153,9 +153,9 @@ function withLive(points,series) {
 function setChart() {
   if (graph==0) {
     setTimeout(realtime);
-    $('#reset').show(); $('#monitor').show();
+    $('#monitor').show();
   } else {
-    $('#reset').hide(); $('#monitor').hide();
+    $('#monitor').hide();
   }
 }
 // dropdown values are strings, compare them as numbers

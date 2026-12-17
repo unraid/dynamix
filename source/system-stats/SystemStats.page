@@ -59,7 +59,7 @@ function selector() {
   echo mk_option($frame, '900', _('30 minutes'));
   echo mk_option($frame, '1800', _('1 hour'));
   echo mk_option($frame, '3600', _('2 hours'));
-  echo "</select><input type='button' value='"._('Reset')."' onclick='modeller(0)'></span>";
+  echo "</select></span>";
   echo "</span>";
 }
 ?>

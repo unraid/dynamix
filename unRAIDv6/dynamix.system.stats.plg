@@ -2,16 +2,27 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "dynamix.system.stats">
 <!ENTITY author "Bergware">
-<!ENTITY version   "2025.11.14">
+<!ENTITY version   "2026.12.16">
 <!ENTITY launch "Settings/StatSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5 "db0ae8fd0d57b9259df887aaa2e28b0f">
+<!ENTITY MD5 "42618c6ba220ca15582ebf24296766ba">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" icon="area-chart" support="http://lime-technology.com/forum/index.php?topic=36543.0">
 
 <CHANGES>
 ##Dynamix System Stats
+
+###2026.12.16
+- Security and stability improvements
+- memory graph shows System, Docker, VM and ZFS cache separately
+- real-time graphs start with recorded history and keep their detailed samples across page reloads
+- history graphs show a gap where no data was collected
+- the selected tab, period and real-time window are kept in the URL
+- period and window dropdowns are on one line, removed the Reset button
+- fixed history graphs and Disk Stats not refreshing on Unraid 7
+- fixed errors when there are no array data disks
+- fixed recorded history being emptied when updating the plugin
 
 ###2025.11.14
 - Migrate repository to Unraid
@@ -236,17 +247,22 @@ mkdir -p $NEW
 chmod 755 $NEW
 
 # Convert legacy files
+# sadf -c writes nothing for a file already in the current format, that file is kept as is
+# (unmatched patterns are skipped, they would create a file named 'sa*')
 if [[ -d $OLD ]]; then
-  for sa in $OLD/sa* ; do
-    /usr/bin/sadf -c $sa &gt;$NEW/$(basename $sa) 2&gt;/dev/null
+  for sa in $OLD/sa[0-9][0-9] ; do
+    [[ -f $sa ]] || continue
+    /usr/bin/sadf -c $sa &gt;$NEW/${sa##*/} 2&gt;/dev/null
+    [[ -s $NEW/${sa##*/} ]] || cp -f $sa $NEW/${sa##*/}
   done
   rm -rf $OLD
 elif [[ $(ls -A $NEW|wc -l) -gt 0 ]]; then
   mkdir -p $TMP
-  for sa in $NEW/sa* ; do
-    /usr/bin/sadf -c $sa &gt;$TMP/$(basename $sa) 2&gt;/dev/null
+  for sa in $NEW/sa[0-9][0-9] ; do
+    [[ -f $sa ]] || continue
+    /usr/bin/sadf -c $sa &gt;$TMP/${sa##*/} 2&gt;/dev/null
+    [[ -s $TMP/${sa##*/} ]] &amp;&amp; mv -f $TMP/${sa##*/} $sa
   done
-  mv -f $TMP/sa* $NEW
   rm -rf $TMP
 fi
 
@@ -276,6 +292,7 @@ echo ""
 <INLINE>
 # Remove plugin related files
 rm -rf /boot/config/plugins/&name;
+rm -rf /run/&name;
 
 # Uninstall the 'source' package
 removepkg &name;

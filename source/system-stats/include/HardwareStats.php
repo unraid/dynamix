@@ -79,6 +79,10 @@ function bar_color($val) {
   return "greenbar";
 }
 
+// only accept names which are valid for a network interface
+$port = $_POST['port']??'';
+if (!is_string($port) || !preg_match('/^[A-Za-z0-9_.:@-]+$/D',$port)) $port = '';
+
 switch ($_POST['cmd']??'') {
 case 'sum':
   $plugin = $_POST['plugin']??'';
@@ -152,7 +156,7 @@ case 'rts':
   $cpu = '$2=="all"';
   $hdd = '$2=="tps"';
   $ram = '$2=="kbmemfree"';
-  $com = '$2=="'.($_POST['port']??'').'"';
+  $com = '$2=="'.($port).'"';
   // network values default to 0 when the port is not found, so the values after them keep their position
   exec("sar 1 1 -u -b -r -n DEV|grep -a '^A'|tr -d '\\0'|awk 'BEGIN{x=y=0}; $cpu {u=$3;n=$4;s=$5;}; $hdd {getline;r=$6;w=$7;}; $ram {getline;f=$2;c=$6+$7;d=$4;}; $com {x=$5;y=$6;} END{print u,n,s{$nl}r,w{$nl}f,c,d{$nl}x,y}'",$data);
   // append memory series values (kB) as name=value pairs, spaces in names replaced by '_'
@@ -162,7 +166,7 @@ case 'rts':
   $pairs = array_map(function($name,$kb){return str_replace(' ','_',$name)."=$kb";},mem_series($hooks),$mem);
   $sample = implode(' ', $data).' '.implode(' ', $pairs);
   echo $sample;
-  rts_save($time,$_POST['port']??'',$sample);
+  rts_save($time,$port,$sample);
   exit;
 case 'cpu':
   $series = ['User','Nice','System'];
@@ -183,7 +187,7 @@ case 'com':
   $series = ['Receive','Transmit'];
   $data = '$7,$8';
   $case = '-- -n DEV';
-  $mask = ' && $4=="'.($_POST['port']??'').'" && $7<100000000000 && $8<100000000000';
+  $mask = ' && $4=="'.($port).'" && $7<100000000000 && $8<100000000000';
   break;
 case 'hdd':
   $series = ['Read','Write'];
@@ -270,7 +274,7 @@ if ($graph>0 || $seconds>0) {
     case 'cpu': $values = array_slice($field,2,3); break;
     case 'hdd': $values = array_slice($field,5,2); break;
     case 'com':
-      if ($field[1]!=(preg_replace('/\s+/','',$_POST['port']??'')?:'-')) continue 2;
+      if ($field[1]!=(preg_replace('/\s+/','',$port)?:'-')) continue 2;
       $values = array_slice($field,10,2);
       break;
     case 'ram':

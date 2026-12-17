@@ -3,17 +3,22 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "dynamix.file.integrity">
 <!ENTITY author    "Bergware">
-<!ENTITY version   "2025.11.14">
+<!ENTITY version   "2026.12.16">
 <!ENTITY launch    "Settings/FileIntegrity">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source    "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5       "3df6b7323f1c7668abc860086bbe58a8">
+<!ENTITY MD5       "e52471f7abbd13b5a0ab36dcbfe8c5b1">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0">
 
 <CHANGES>
 ##Dynamix File Integrity
+
+###2026.12.16
+- automatic protection no longer watches excluded folders, which lowers memory usage
+- fixed an empty file named "0" being created by every check
+- settings page: keep the Apply and Done buttons together
 
 ###2025.11.14
 - Migrate repository to Unraid

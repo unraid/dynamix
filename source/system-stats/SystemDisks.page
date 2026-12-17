@@ -99,6 +99,8 @@ var graph = <?=$graph?>;
 var frame = <?=$frame?>;
 var syschart,cpuchart,ramchart,comchart,hddchart;
 var interval = {1:60, 2:120, 3:300, 7:600, 14:1200, 21:1800, 31:3600, 3653:7200};
+var memcolor = {'Free':'#1F6B2E', 'Cached':'#4DA74D', 'ZFS cache':'#BDE5F8', 'Docker':'#E68A00', 'VM':'#B8501A', 'System':'#EDC240'};
+var memextra = ['#CD5C5C','#9370DB','#4682B4','#FFC0CB']; // colors for other memory elements reported by plugins
 
 function autoscale(value,text,size,kilo) {
   if (kilo==null) kilo = 1000;
@@ -108,6 +110,12 @@ function autoscale(value,text,size,kilo) {
   var scale = (data<100?100:10)/size;
   if (data==0) base=0;
   return ((Math.round(scale*data)/scale)+' '+unit[base]+text).replace('.','<?=$display['number'][0]?>');
+}
+// graph tooltip: date, then each series as a box in its color, its name and its value formatted by format(y)
+function graphTooltip(chart,format) {
+  var s = '<div style="line-height:1.35"><span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',chart.x)+'</span>';
+  $.each(chart.points,function(i,point){s += '<br><span style="display:inline-block;width:10px;height:10px;background:'+point.series.color+';border-radius:2px;margin-right:6px;vertical-align:-1px"></span>'+point.series.name+': '+format(point.y);});
+  return s+'</div>';
 }
 <?if ($show):?>
 function setChart() {
@@ -147,7 +155,7 @@ function resizer(time) {
     }
 <?endif;?>
 <?if (strpos($show,'ram')!==false):?>
-    for (var i=0; i<3; i++) {
+    for (var i=0; i<ramchart.series.length; i++) {
       series = ramchart.series[i].data;
       start = series.length-time;
       while (start-- > 0) series[0].remove(false);
@@ -187,7 +195,13 @@ function realtime() {
 <?endif;?>
 <?if (strpos($show,'ram')!==false):?>
     shift = ramchart.series[0].length==0 || ramchart.series[0].data.length>frame;
-    for (i=0; i<3; i++) ramchart.series[i].addPoint([timestamp, (value[i+5]*1)], false, shift);
+    // memory series values are name=value pairs starting at value[10]
+    var mem = {};
+    for (i=10; i<value.length; i++) {var pair = value[i].split('='); mem[pair[0]] = pair[1]*1;}
+    // elements without a series (e.g. a VM started after page load) are counted as System
+    var names = $.map(ramchart.series, function(s){return s.name.replace(/ /g,'_');});
+    $.each(mem, function(k,v) {if ($.inArray(k,names)<0) mem['System'] = (mem['System']||0)+v;});
+    for (i=0; i<ramchart.series.length; i++) ramchart.series[i].addPoint([timestamp, (mem[ramchart.series[i].name.replace(/ /g,'_')]||0)], false, shift);
     ramchart.redraw();
 <?endif;?>
 <?if (strpos($show,'com')!==false):?>
@@ -278,13 +292,19 @@ function cpu() {
 <?endif;?>
 <?if (strpos($show,'ram')!==false):?>
 function ram() {
-  var series = [], i = 0;
   $.post('<?=$stats?>',{cmd:'ram',graph:graph},function(string) {
     if (graph>0 && $('#tab2').is(':checked')) timers.ramtime = setTimeout(ram,interval[graph]*1000);
-    if (!ramchart.series.length) {
-      $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; ramchart.addSeries(series, false);});
+    var data = $.parseJSON(string), names = [], i = 0;
+    $.each(data, function(k,v) {names.push(k);});
+    // memory elements vary (e.g. VM only when used), rebuild the series when they change
+    var same = ramchart.series.length==names.length;
+    for (var j=0; same && j<names.length; j++) same = ramchart.series[j].name==names[j];
+    if (!same) {
+      var extra = 0;
+      while (ramchart.series.length) ramchart.series[0].remove(false);
+      $.each(data, function(k,v) {ramchart.addSeries({name:k, data:v, color:memcolor[k] || memextra[extra++] || '#486DBA'}, false);});
     } else {
-      $.each($.parseJSON(string), function(k,v) {series.data = v; ramchart.series[i++].setData(series.data, false);});
+      $.each(data, function(k,v) {ramchart.series[i++].setData(v, false);});
     }
     ramchart.redraw();
   });
@@ -442,11 +462,7 @@ $(function() {
     subtitle:{text:_('CPU Load')},
     yAxis:{<?=$cfg['cpu']==100?'max:100,':''?>labels:{formatter:function(){return this.value+' %';}}},
     legend:{y:-11},
-    tooltip:{formatter:function(){
-     var s='<span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="color:'+point.series.color+'">'+point.series.name+':</span>'+autoscale(point.y,'%',10)});
-     return s;
-    }}
+    tooltip:{useHTML:true,formatter:function(){return graphTooltip(this,function(y){return autoscale(y,'%',10);});}}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/cpu.png',18,8,32,32).add();
   });
@@ -454,17 +470,21 @@ $(function() {
 <?if (strpos($show,'ram')!==false):?>
   ramchart = new Highcharts.Chart({
     chart:{renderTo:'ram',events:{load:ram}},
-    colors:['#4DA74D','#E68A00','#EDC240'],
     plotOptions:{area:{stacking:'normal'}},
     title:{text:_('Memory')},
     subtitle:{text:_('RAM')},
-    yAxis:{labels:{formatter:function(){return autoscale(this.value*1024,'B',100,1024);}}},
+    yAxis:{labels:{formatter:function(){return autoscale(this.value*1024,'B',10,1024);}},
+      // ticks at multiples of a power of 2 (values are in KiB), ending at the first tick at or above physical memory,
+      // e.g. 0, 32, 64, 96, 128 GiB for 126 GiB usable memory
+      tickPositioner:function(min,max){
+        var total = <?=(int)exec("awk '/^MemTotal:/{print $2}' /proc/meminfo")?> || max;
+        if (!(total>0)) return;
+        var step = Math.pow(2,Math.max(0,Math.ceil(Math.log(total/5)/Math.LN2))), ticks = [];
+        for (var value=0; ; value+=step) {ticks.push(value); if (value>=total) break;}
+        return ticks;
+      }},
     legend:{y:-11},
-    tooltip:{formatter:function(){
-     var s='<span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="color:'+point.series.color+'">'+point.series.name+':</span>'+autoscale(point.y*1024,'B',1,1024)});
-     return s;
-    }}
+    tooltip:{useHTML:true,formatter:function(){return graphTooltip(this,function(y){return autoscale(y*1024,'B',1,1024);});}}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/ram.png',18,8,32,32).add();
   });
@@ -476,11 +496,7 @@ $(function() {
     title:{text:_('Network')},
     subtitle:{text:'<?=$cfg['port']?>'},
     yAxis:{labels:{formatter:function(){return autoscale(this.value*<?=$cfg["unit"]=='b'?8000:1000?>,'<?=$cfg["unit"]?>/s',10);}}},
-    tooltip:{formatter:function(){
-     var s='<span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="color:'+point.series.color+'">'+point.series.name+':</span>'+autoscale(point.y*<?=$cfg["unit"]=='b'?8000:1000?>,'<?=$cfg["unit"]?>/s',1)});
-     return s;
-    }}
+    tooltip:{useHTML:true,formatter:function(){return graphTooltip(this,function(y){return autoscale(y*<?=$cfg["unit"]=='b'?8000:1000?>,'<?=$cfg["unit"]?>/s',1);});}}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/com.png',18,8,32,32).add();
   });
@@ -492,11 +508,7 @@ $(function() {
     title:{text:_('Storage')},
     subtitle:{text:'<?=exec("ls /dev/[hs]d[a-z]|wc -l")?> _(disks)_'},
     yAxis:{labels:{formatter:function(){return autoscale(this.value*500,'B/s',10);}}},
-    tooltip:{formatter:function(){
-     var s='<span style="color:#ccc;font-size:9px;">'+Highcharts.dateFormat('%A, %b %e, %H:%M',this.x)+'</span>';
-     $.each(this.points,function(i,point){s+='<br><span style="color:'+point.series.color+'">'+point.series.name+':</span>'+autoscale(point.y*500,'B/s',1)});
-     return s;
-    }}
+    tooltip:{useHTML:true,formatter:function(){return graphTooltip(this,function(y){return autoscale(y*500,'B/s',1);});}}
   },function(chart){
     chart.renderer.image('<?="/plugins/$plugin/images"?>/hdd.png',18,8,32,32).add();
   });

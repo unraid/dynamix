@@ -97,7 +97,15 @@ function bar_color($val) {
 <script>
 var graph = <?=$graph?>;
 var frame = <?=$frame?>;
+// whether a tab is shown: Unraid 7 tab buttons (aria-selected), older tab radio buttons (checked),
+// or no tab at all when tabs are turned off and all sections are shown
+function shown(tab) {
+  var button = $('#'+tab);
+  return !button.length || button.is(':checked') || button.attr('aria-selected')=='true';
+}
 var syschart,cpuchart,ramchart,comchart,hddchart;
+// counts period changes: a response that arrives after a change belongs to the previous view and is ignored
+var views = 0;
 var interval = {1:60, 2:120, 3:300, 7:600, 14:1200, 21:1800, 31:3600, 3653:7200};
 var memcolor = {'Free':'#1F6B2E', 'Cached':'#4DA74D', 'ZFS cache':'#BDE5F8', 'Docker':'#E68A00', 'VM':'#B8501A', 'System':'#EDC240'};
 var memextra = ['#CD5C5C','#9370DB','#4682B4','#FFC0CB']; // colors for other memory elements reported by plugins
@@ -138,8 +146,10 @@ function setChart() {
     $('#reset').hide(); $('#monitor').hide();
   }
 }
+// dropdown values are strings, compare them as numbers
 function modeller(period) {
-  graph = period;
+  graph = period*1;
+  views++;
   clearTimeout(timers.rtstime);
 <?if (strpos($show,'cpu')!==false):?>
   clearTimeout(timers.cputime); setTimeout(cpu);
@@ -156,6 +166,7 @@ function modeller(period) {
   setChart();
 }
 function resizer(time) {
+  time = time*1;
   var grow = time>frame, now = new Date().getTime();
   frame = time;
   $.each([cpuchart,ramchart,comchart,hddchart],function(i,chart){if (chart) {trim(chart,now); chart.redraw();}});
@@ -165,7 +176,9 @@ function resizer(time) {
 function realtime() {
   var datetime = new Date();
   var timestamp = datetime.getTime();
+  var view = views;
   $.post('<?=$stats?>',{cmd:'rts',port:'<?=$port?>'},function(string) {
+    if (view!=views) return;
     var value, i;
     if (graph==0) timers.rtstime = setTimeout(realtime,1000);
     value = string.split(' ');
@@ -202,21 +215,21 @@ function systemStats() {
   clearTimeout(timers.systime);
   if (graph>0) {
 <?if (strpos($show,'cpu')!==false):?>
-    setTimeout(cpu);
+    clearTimeout(timers.cputime); setTimeout(cpu);
 <?endif;?>
 <?if (strpos($show,'ram')!==false):?>
-    setTimeout(ram);
+    clearTimeout(timers.ramtime); setTimeout(ram);
 <?endif;?>
 <?if (strpos($show,'com')!==false):?>
-    setTimeout(com);
+    clearTimeout(timers.comtime); setTimeout(com);
 <?endif;?>
 <?if (strpos($show,'hdd')!==false):?>
-    setTimeout(hdd);
+    clearTimeout(timers.hddtime); setTimeout(hdd);
 <?endif;?>
   }
 }
 function diskStats() {
-  setTimeout(function(){sys(0);});
+  clearTimeout(timers.systime); setTimeout(function(){sys(0);});
   if (graph>0) {
 <?if (strpos($show,'cpu')!==false):?>
     clearTimeout(timers.cputime);
@@ -236,7 +249,7 @@ function sys(delay) {
   var series = [], i = 0;
   if (delay!=0) delay = 1200;
   $.post('<?=$stats?>',{cmd:'sys',startMode:'<?=$var["startMode"]?>',pools:'<?=implode(",",$pools)?>'},function(string) {
-    if ($('#tab1').is(':checked')) timers.systime = setTimeout(function(){sys(0);},30000);
+    if (shown('tab1')) timers.systime = setTimeout(function(){sys(0);},30000);
     if (!syschart.series.length) {
       $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; syschart.addSeries(series, false);});
     } else {
@@ -260,8 +273,10 @@ function sys(delay) {
 <?if (strpos($show,'cpu')!==false):?>
 function cpu() {
   var series = [], i = 0;
+  var view = views;
   $.post('<?=$stats?>',{cmd:'cpu',graph:graph,seconds:graph==0?frame*2:0},function(string) {
-    if (graph>0 && $('#tab2').is(':checked')) timers.cputime = setTimeout(cpu,interval[graph]*1000);
+    if (view!=views) return;
+    if (graph>0 && shown('tab2')) timers.cputime = setTimeout(cpu,interval[graph]*1000);
     if (!cpuchart.series.length) {
       $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; cpuchart.addSeries(series, false);});
     } else {
@@ -273,8 +288,10 @@ function cpu() {
 <?endif;?>
 <?if (strpos($show,'ram')!==false):?>
 function ram() {
+  var view = views;
   $.post('<?=$stats?>',{cmd:'ram',graph:graph,seconds:graph==0?frame*2:0},function(string) {
-    if (graph>0 && $('#tab2').is(':checked')) timers.ramtime = setTimeout(ram,interval[graph]*1000);
+    if (view!=views) return;
+    if (graph>0 && shown('tab2')) timers.ramtime = setTimeout(ram,interval[graph]*1000);
     var data = $.parseJSON(string), names = [], i = 0;
     $.each(data, function(k,v) {names.push(k);});
     // memory elements vary (e.g. VM only when used), rebuild the series when they change
@@ -296,8 +313,10 @@ function ram() {
 <?if (strpos($show,'com')!==false):?>
 function com() {
   var series = [], i = 0;
+  var view = views;
   $.post('<?=$stats?>',{cmd:'com',port:'<?=$port?>',graph:graph,seconds:graph==0?frame*2:0},function(string) {
-    if (graph>0 && $('#tab2').is(':checked')) timers.comtime = setTimeout(com,interval[graph]*1000);
+    if (view!=views) return;
+    if (graph>0 && shown('tab2')) timers.comtime = setTimeout(com,interval[graph]*1000);
     if (!comchart.series.length) {
       $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; comchart.addSeries(series, false);});
     } else {
@@ -310,8 +329,10 @@ function com() {
 <?if (strpos($show,'hdd')!==false):?>
 function hdd() {
   var series = [], i = 0;
+  var view = views;
   $.post('<?=$stats?>',{cmd:'hdd',graph:graph,seconds:graph==0?frame*2:0},function(string) {
-    if (graph>0 && $('#tab2').is(':checked')) timers.hddtime = setTimeout(hdd,interval[graph]*1000);
+    if (view!=views) return;
+    if (graph>0 && shown('tab2')) timers.hddtime = setTimeout(hdd,interval[graph]*1000);
     if (!hddchart.series.length) {
       $.each($.parseJSON(string), function(k,v) {series.name = k; series.data = v; hddchart.addSeries(series, false);});
     } else {

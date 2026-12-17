@@ -55,7 +55,7 @@ function remap($cmd,&$file) {
   global $plex,$mounts;
   if (!$plex || strpos($cmd,$plex)!==0) return;
   foreach ($mounts as $mount) {
-    [$source,$container] = explode(':',$mount);
+    [$source,$container] = array_pad(explode(':',$mount),2,'');
     if (!$container) continue;
     if (strpos($file,$container)===0) {$file = substr_replace($file,$source,0,strlen($container)); return;}
   }
@@ -89,16 +89,16 @@ foreach ($data as $row) {
   $stream = "$pid $file";
   if (!in_array($stream,$streams,true)) {
     $streams[] = $stream;
-    [$d1,$d2,$d3,$share,$title] = explode('/',$file,5);
+    [$d1,$d2,$d3,$share,$title] = array_pad(explode('/',$file,5),5,'');
     $key = array_search($pid,array_column($network,'pid'));
     if ($plex && strpos($cmd,$plex)===0) {
       $key = array_search($pid,array_column($hosts,'pid'));
       $user = $plex;
-      $host = $hosts[$key]['ip'] ?: _('unknown');
+      $host = ($key!==false ? $hosts[$key]['ip'] : '') ?: _('unknown');
     } elseif ($key!==false) {
       $user = $network[$key]['user'];
       $host = $network[$key]['host'];
-      $user = $cfg[str_replace('.','_',$host)] ?: $user;
+      $user = ($cfg[str_replace('.','_',$host)]??'') ?: $user;
     } else {
       $user = $host = 'unknown';
     }
@@ -110,7 +110,7 @@ foreach ($data as $row) {
     $file = pathinfo($title);
     echo "<tr><td>".esc($host)."</td><td>".esc($user)."</td><td>".esc($share)."</td>";
     echo "<td><div class='icon-file icon-".esc(strtolower($file['extension']??''))."' style='margin-left:6px;'></div></td>";
-    echo "<td>".str_replace('/',' &bullet; ',esc($file['dirname']))." &bullet; ".esc($file['filename'])."</td><td>$time</td><td>".my_scale($size,$unit,null,-1)." $unit</td>";
+    echo "<td>".str_replace('/',' &bullet; ',esc($file['dirname']??''))." &bullet; ".esc($file['filename'])."</td><td>$time</td><td>".my_scale($size,$unit,null,-1)." $unit</td>";
     echo "<td style='text-align:center'><a href='#' class='stream-kill' data-pid='".esc($pid)."'><i class='fa fa-square' title='"._('Stop stream')."'></i></a></td></tr>";
   }
 }

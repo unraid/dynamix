@@ -29,6 +29,16 @@ if (is_file('/var/run/dockerd.pid')) {
   }
 }
 ?>
+<style>
+/* set by id, as the webGui has its own column widths for share_status tables */
+#active_streams{table-layout:fixed}
+#active_streams td:nth-child(n){width:8%}
+#active_streams td:nth-child(1),#active_streams td:nth-child(2){width:14%}
+#active_streams td:nth-child(3){width:10%}
+#active_streams td:nth-child(4),#active_streams td:nth-child(8){width:5%}
+#active_streams td:nth-child(5){width:auto}
+#active_streams tbody td{white-space:normal;overflow-wrap:anywhere;padding-right:8px}
+</style>
 <script>
 function streamList() {
   $.post('/plugins/<?=$plugin?>/include/StreamList.php',{plex:'<?=$plex?>',pid:'<?=$ppid?>',ipv4:'<?=$ipv4?>',ipv6:'<?=$ipv6?>',mounts:'<?=urlencode($mounts)?>'},function(data){
@@ -47,8 +57,10 @@ $(function() {
   });
 });
 </script>
-<table class='share_status'>
-<thead><tr><td width='14%'>_(Host)_</td><td width='14%'>_(User)_</td><td width='9%'>_(Share)_</td><td width='5%'>_(Type)_</td><td width='auto'>_(Stream)_</td><td width='8%'>_(Playtime)_</td><td width='8%'>_(Size)_</td><td width='3%' style='text-align:center'>_(Halt)_</td></tr></thead>
+<div class="TableContainer">
+<table id="active_streams" class="share_status">
+<thead><tr><td>_(Host)_</td><td>_(User)_</td><td>_(Share)_</td><td>_(Type)_</td><td>_(Stream)_</td><td>_(Playtime)_</td><td>_(Size)_</td><td style="text-align:center">_(Halt)_</td></tr></thead>
 <tbody id="streams"></tbody>
 </table>
+</div>
 <input type="button" value="_(Done)_" onclick="done()">

@@ -54,11 +54,17 @@ case 'detect':
     $final_fans = list_fan();
     file_put_contents($pwm, $default_rpm);
     file_put_contents($pwm."_enable", $default_method);
-    for ($i=0; $i < count($final_fans); $i++) {
-      if (($final_fans[$i]['rpm'] - $init_fans[$i]['rpm'])>0) {
-        echo $init_fans[$i]['sensor'];
-        break;
+    // the fan is normally on the same controller, so a speed change elsewhere can not be picked by mistake
+    // only when nothing responds there, look at the fans of other controllers
+    $rpm = array_column($init_fans,'rpm','sensor');
+    foreach ([true,false] as $same) {
+      $found = ''; $most = 15;
+      foreach ($final_fans as $fan) {
+        if ((dirname($fan['sensor'])==dirname($pwm))!=$same || !isset($rpm[$fan['sensor']])) continue;
+        $rise = (int)$fan['rpm'] - (int)$rpm[$fan['sensor']];
+        if ($rise>$most) {$most = $rise; $found = $fan['sensor'];}
       }
+      if ($found) {echo $found; break;}
     }
   }
   break;

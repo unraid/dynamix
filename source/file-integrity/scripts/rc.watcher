@@ -1,6 +1,8 @@
 #!/bin/bash
 watcher=/usr/local/emhttp/plugins/dynamix.file.integrity/scripts/watcher
 conf=/etc/inotifywait.conf
+# everything a watcher runs: the script itself, its directory walk and inotifywait
+procs="$watcher|^find /mnt/disk[0-9]+ -mindepth 1 -type d|inotifywait.*disk[0-9]+$"
 
 watcher.start() {
   if [[ -z $(pgrep -f $watcher) ]]; then
@@ -15,11 +17,10 @@ watcher.start() {
 }
 
 watcher.stop() {
-  if [[ -n $(pgrep -f $watcher) ]]; then
-    kill $(ps -ef|awk '/inotifywait.*disk[0-9]+$/ {print $2}')
-    pkill -f $watcher
+  if [[ -n $(pgrep -f "$procs") ]]; then
+    # signal again each round: a watcher may start its next step while being stopped
     for timer in {1..9}; do
-      [[ -z $(pgrep -f $watcher) ]] && break
+      pkill -f "$procs" || break
       sleep 1
     done
     [[ $timer -lt 9 ]] && echo "watcher stopped" || echo "watcher did not stop"

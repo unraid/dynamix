@@ -24,13 +24,17 @@ pipe=/var/run/hash.pipe.$4
 # Pass excluded directories as @entries so they are not watched at all.
 # Sorted so each subtree is contiguous and only its topmost match is listed.
 # The "\-" escapes from update.watcher.php make newer grep warn; drop them.
+# In the background: right after boot the walk takes minutes on a large disk,
+# and the disks_mounted event, so Docker and VMs too, waits for this script.
 list=/var/run/hash.watch.$4
-echo "/mnt/$4" >$list
-if [[ -n $3 ]]; then
-  find "/mnt/$4" -mindepth 1 -type d -printf '%p/\n' 2>/dev/null | grep -aE "${exclude//\\-/-}" | LC_ALL=C sort |
-    awk 'top=="" || index($0,top)!=1 {top=$0; print "@" substr($0,1,length($0)-1)}' >>$list
-fi
-inotifywait -dsrqo $pipe -e close_write,moved_to --exclude "$exclude" --format '%w%f' --fromfile $list
+{
+  echo "/mnt/$4" >$list
+  if [[ -n $3 ]]; then
+    find "/mnt/$4" -mindepth 1 -type d -printf '%p/\n' 2>/dev/null | grep -aE "${exclude//\\-/-}" | LC_ALL=C sort |
+      awk 'top=="" || index($0,top)!=1 {top=$0; print "@" substr($0,1,length($0)-1)}' >>$list
+  fi
+  inotifywait -dsrqo $pipe -e close_write,moved_to --exclude "$exclude" --format '%w%f' --fromfile $list
+} &
 
 # listener
 while read -r file; do

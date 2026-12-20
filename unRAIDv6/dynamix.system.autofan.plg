@@ -3,17 +3,21 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "dynamix.system.autofan">
 <!ENTITY author    "Bergware/gfjardim">
-<!ENTITY version   "2026.12.16">
+<!ENTITY version   "2026.12.20">
 <!ENTITY launch    "Settings/FanSettings">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/dynamix/master/unRAIDv6/&name;.plg">
 <!ENTITY source    "/boot/config/plugins/&name;/&name;">
-<!ENTITY MD5       "e6dc05293e8a8f94f97039023b08e606">
+<!ENTITY MD5       "fd4d9c3023eb003038bb7c16d0f11081">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.9.0">
 
 <CHANGES>
 ##Dynamix System Autofan
+
+###2026.12.20
+- fan settings keep working when a fan controller gets a different number after a reboot
+- fan detection looks at the selected controller first and picks the fan that speeds up the most
 
 ###2026.12.16
 - Security and stability improvements

@@ -56,9 +56,10 @@ case 'detect':
     file_put_contents($pwm."_enable", $default_method);
     // the fan is normally on the same controller, so a speed change elsewhere can not be picked by mistake
     // only when nothing responds there, look at the fans of other controllers
+    // a rise of 15 RPM or less can be noise, it is only accepted on the selected controller when no fan shows a clear rise
     $rpm = array_column($init_fans,'rpm','sensor');
-    foreach ([true,false] as $same) {
-      $found = ''; $most = 15;
+    foreach ([[true,15],[false,15],[true,0]] as [$same,$most]) {
+      $found = '';
       foreach ($final_fans as $fan) {
         if ((dirname($fan['sensor'])==dirname($pwm))!=$same || !isset($rpm[$fan['sensor']])) continue;
         $rise = (int)$fan['rpm'] - (int)$rpm[$fan['sensor']];

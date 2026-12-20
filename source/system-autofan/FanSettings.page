@@ -32,11 +32,18 @@ function parse_autofan_cfg($plugin,$index) {
 $index  = $_POST['index']??'';
 $index  = is_string($index) && ctype_digit($index) && $index>0 ? $index : '';
 $cfg    = parse_autofan_cfg($plugin,$index);
+foreach (['controller','fan'] as $key) $cfg[$key] = current_path($cfg[$key]??'');
 $sName  = "autofan";
 $fName  = "$docroot/plugins/$plugin/scripts/$sName";
 $width  = strstr('gray,azure',$display['theme']) ? 305:300;
 $fan_id = 1;
 
+// find a saved sensor under its new number when the kernel numbers it differently after a reboot, same as in rc.autofan
+function current_path($path) {
+  if (!$path || file_exists($path)) return $path;
+  $match = glob(preg_replace(['#/hwmon/hwmon\d+/#','#(:[\da-f]{4}:[\da-f]{4})\.[\da-f]{4}/#i'],['/hwmon/hwmon*/','$1.*/'],$path)) ?: [];
+  return count($match)==1 ? $match[0] : $path;
+}
 function temp_val($val) {
   global $display;
   return $display['unit']=='C' ? $val : round(9/5*$val+32);

@@ -32,10 +32,11 @@
 #                                       - Re-read the drive list on every cycle
 #                                       - Run the fan at full speed when no drives are found
 # Version 1.8   Modified by hrv231      - Fix stale lockfile handling (no default-settings daemon on -q)
+# Version 1.9                           - Find a renumbered controller while running
 #=======================================================================================
 # Dependencies: grep,awk,smartctl,hdparm
 #=======================================================================================
-version=1.8
+version=1.9
 program_name="autofan"
 usage() {
  echo "Usage: $program_name [-t min_temp] [-T max_temp] [-m loop in minutes] [-c controller] [-f fan] [-l low]"
@@ -323,9 +324,26 @@ function_change_fan_speed() {
   fi
 }
 
+# The kernel can number a controller differently (hwmonN, and .NNNN for USB devices), same as in rc.autofan.
+# When a path does not exist, find the same file of the same device under its new number.
+function_current_path() {
+  local path=$1 match
+  if [[ -n $path && ! -e $path ]]; then
+    match=($(compgen -G "$(sed -r 's#/hwmon/hwmon[0-9]+/#/hwmon/hwmon*/#;s#(:[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4})\.[0-9A-Fa-f]{4}/#\1.*/#' <<<"$path")"))
+    [[ ${#match[@]} -eq 1 ]] && path=${match[0]}
+  fi
+  echo "$path"
+}
+
 # Main Loop
 ADJUSTED_OUTPUT="OFF"
 while [[ -f $lockfile ]]; do
+  # The controller may load after autofan was started, or return under another number
+  if [[ ! -f $PWM_FAN || ! -f $PWM_CONTROLLER ]]; then
+    PWM_FAN=$(function_current_path "$PWM_FAN")
+    PWM_CONTROLLER=$(function_current_path "$PWM_CONTROLLER")
+  fi
+
   # Just wait if modules aren't loaded
   if [[ ! -f $PWM_FAN || ! -f $PWM_CONTROLLER ]]; then
     sleep $(($INTERVAL*60));

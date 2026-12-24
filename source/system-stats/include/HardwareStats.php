@@ -87,16 +87,18 @@ switch ($_POST['cmd']??'') {
 case 'sum':
   $plugin = $_POST['plugin']??'';
   $normal = ($_POST['startMode']??'')=='Normal';
-  $disks = (array)parse_ini_file("state/disks.ini",true);
+  $disks = parse_ini_file("state/disks.ini",true) ?: [];
   extract(parse_plugin_cfg('dynamix',true));
   $arraysize = $arrayfree = 0;
   foreach ($disks as $disk) {
-    if ($disk['type']!='Data') continue;
-    $arraysize += $disk['size']*1024;
-    $arrayfree += $disk['fsFree']*1024;
+    if (($disk['type']??'')!='Data' || ($disk['fsStatus']??'')!='Mounted') continue;
+    $size = !empty($disk['fsSize']) ? (float)$disk['fsSize'] : (float)($disk['size']??0);
+    if ($size<=0) continue;
+    $arraysize += $size*1024;
+    $arrayfree += (float)($disk['fsFree']??0)*1024;
   }
-  $arrayused = $arraysize-$arrayfree;
-  $freepercent = $normal && $arraysize>0 ? round(100*$arrayfree/$arraysize) : 100;
+  $arrayused = max(0,$arraysize-$arrayfree);
+  $freepercent = $normal && $arraysize>0 ? min(100,max(0,(int)round(100*$arrayfree/$arraysize))) : 100;
   $arraypercent = 100-$freepercent;
   $data = [];
   $data[] = "mybar ".bar_color($arraypercent)." align-left";
@@ -110,26 +112,26 @@ case 'sys':
   $normal = ($_POST['startMode']??'')=='Normal';
   $pools = explode(',',$_POST['pools']??'');
   $series = $normal ? ['Critical','Warning','Normal'] : ['Critical','Warning','Normal','Maintenance'];
-  $disks = (array)parse_ini_file("state/disks.ini", true); $var = [];
+  $disks = parse_ini_file("state/disks.ini", true) ?: []; $var = [];
   require_once 'webGui/include/CustomMerge.php';
   extract(parse_plugin_cfg("dynamix",true));
   $output = [];
   $json = [];
   foreach ($disks as $disk) {
+    if (($disk['fsStatus']??'')!='Mounted') continue;
     $size = 0;
-    if (($disk['fsStatus']??'')!='Mounted' && $disk['type']!='Parity') continue;
-    switch ($disk['type']) {
+    switch ($disk['type']??'') {
     case 'Data':
     case 'Flash':
-      $size = $disk['size'];
+      $size = !empty($disk['fsSize']) ? (float)$disk['fsSize'] : (float)($disk['size']??0);
     break;
     case 'Cache':
-      if (in_array($disk['name'],$pools)) $size = isset($disk['fsSize']) ? $disk['fsSize'] : $disk['size'];
+      if (in_array($disk['name']??'',$pools)) $size = !empty($disk['fsSize']) ? (float)$disk['fsSize'] : (float)($disk['size']??0);
     break;}
     if ($size>0) {
       if ($normal) {
-        $free = $disk['fsFree'];
-        $percent = 100-round(100*$free/$size);
+        $free = (float)($disk['fsFree']??0);
+        $percent = max(0,min(100,100-(int)round(100*$free/$size)));
         $critical = !empty($disk['critical']) ? $disk['critical'] : $display['critical'] ?? 0;
         $warning = !empty($disk['warning']) ? $disk['warning'] : $display['warning'] ?? 0;
         $point[0] = $critical>0 ? $percent-$critical : 0;

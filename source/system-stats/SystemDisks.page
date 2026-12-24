@@ -37,37 +37,41 @@ $series = $sizes = [];
 $gap    = 0.18;
 $height = 50;
 $y      = 2;
-$rows   = 0;
 
 foreach ($disks as $disk) {
-  if ((($disk['fsStatus']??'')!='Mounted' && $disk['type']!='Parity') || strpos($disk['status']??'','_NP')!==false) continue;
-  switch ($disk['type']) {
+  $size = !empty($disk['fsSize']) ? (float)$disk['fsSize'] : (float)($disk['size']??0);
+  switch ($disk['type']??'') {
   case 'Parity':
-    if ($disk['size']*1024 > $parity) $parity = $disk['size']*1024;
+    if (strpos($disk['status']??'','_NP')===false) $parity += (float)($disk['size']??0)*1024;
     break;
   case 'Data':
-    $arraysize += $disk['size']*1024;
-    $arrayfree += $disk['fsFree']*1024;
+    if (($disk['fsStatus']??'')!='Mounted' || $size<=0) break;
+    $arraysize += $size*1024;
+    $arrayfree += (float)($disk['fsFree']??0)*1024;
+    $label = _(my_disk($disk['name']??''),3);
+    if (strpos($disk['status']??'','_DSBL')!==false) $label .= ' ('._('emulated').')';
+    $series[] = $label;
+    $sizes[] = my_scale($size*1024,$unit,-1,-1)." $unit";
+    break;
   case 'Flash':
-    $series[] = "'"._(my_disk($disk['name']),3)."'";
-    $sizes[] = "'".my_scale($disk['size']*1024,$unit,-1,-1)." $unit'";
-    $rows++;
+    if (($disk['fsStatus']??'')!='Mounted' || $size<=0) break;
+    $series[] = _(my_disk($disk['name']??''),3);
+    $sizes[] = my_scale($size*1024,$unit,-1,-1)." $unit";
     break;
   case 'Cache':
-    if (in_array($disk['name'],$pools)) {
-      $series[] = "'".ucfirst($disk['name'])."'";
-      $sizes[] = "'".my_scale($disk['fsSize']*1024,$unit,-1,-1)." $unit'";
-      $rows++;
-    }
+    if (($disk['fsStatus']??'')!='Mounted' || $size<=0 || !in_array($disk['name']??'',$pools)) break;
+    $series[] = ucfirst($disk['name']??'');
+    $sizes[] = my_scale($size*1024,$unit,-1,-1)." $unit";
     break;
   }
 }
+$rows = count($series);
 
 if ($arraysize > 0) {
-  $arrayused = $arraysize-$arrayfree;
+  $arrayused = max(0,$arraysize-$arrayfree);
   $totalpercent = 100-round(100*$parity/($arraysize+$parity));
-  $totaldisk = 100-$totalpercent-$gap;
-  $freepercent = $var['startMode']=='Normal' ? round(100*$arrayfree/$arraysize) : 100;
+  $totaldisk = max(0,100-$totalpercent-$gap);
+  $freepercent = ($var['startMode']??'')=='Normal' ? min(100,max(0,(int)round(100*$arrayfree/$arraysize))) : 100;
   $arraypercent = 100-$freepercent;
 }
 
@@ -454,17 +458,17 @@ $(function() {
     credits:{enabled:false}
   });
   syschart = new Highcharts.Chart({
-    chart:{renderTo:'sys',events:{load:sys},type:'bar',height:<?=($rows*$height)+75?>,width:getWidth(true),zoomType:null},
+    chart:{renderTo:'sys',events:{load:sys},type:'bar',margin:[55,<?=$cfg['size']?'70':'20'?>,35,null],spacingLeft:15,height:<?=($rows*$height)+75?>,width:getWidth(true),zoomType:null},
     colors:[{linearGradient:{x1:0,y1:0,x2:0,y2:1},stops:[[0,'#941C00'],[1,'#DE1100']]},{linearGradient:{x1:0,y1:0,x2:0,y2:1},stops:[[0,'#CE7C10'],[1,'#F0B400']]},{linearGradient:{x1:0,y1:0,x2:0,y2:1},stops:[[0,'#17BF0B'],[1,'#127A05']]},{linearGradient:{x1:0,y1:0,x2:0,y2:1},stops:[[0,'#D9D9D9'],[1,'#949494']]}],
     plotOptions:{series:{stacking:'normal',animation:{duration:1000},pointPadding:0.2,groupPadding:0,
     dataLabels:{enabled:true,color:'#fff',align:'<?=$text?>',verticalAlign:'top',x:<?=$offset?>,y:<?=$y?>,style:{opacity:0},formatter:function(){if (this.series.index==<?=$index?>) return this.total+' %';}}}},
     title:{text:_('Disk Usage')},
     subtitle:{text:_('utilization in percentage')},
 <?if ($cfg['size']):?>
-    xAxis:[{alternateGridColor:'rgba(255,255,255,.018)',type:'linear',labels:{style:{fontSize:'1.1rem'},y:5},lineWidth:0,tickWidth:0,categories:[<?=implode(',',$series)?>]},
-    {opposite:true,linkedTo:0,type:'linear',labels:{style:{fontSize:'1.1rem'},y:5},lineWidth:0,tickWidth:0,categories:[<?=implode(',',$sizes)?>]}],
+    xAxis:[{alternateGridColor:'rgba(255,255,255,.018)',type:'linear',labels:{style:{fontSize:'1.1rem'},y:5},lineWidth:0,tickWidth:0,categories:<?=json_encode($series,JSON_HEX_TAG)?>},
+    {opposite:true,linkedTo:0,type:'linear',labels:{style:{fontSize:'1.1rem'},y:5},lineWidth:0,tickWidth:0,categories:<?=json_encode($sizes,JSON_HEX_TAG)?>}],
 <?else:?>
-    xAxis:{alternateGridColor:'rgba(255,255,255,.018)',type:'linear',labels:{style:{fontSize:'1.1rem'},y:5},lineWidth:0,tickWidth:0,categories:[<?=implode(',',$series)?>]},
+    xAxis:{alternateGridColor:'rgba(255,255,255,.018)',type:'linear',labels:{style:{fontSize:'1.1rem'},y:5},lineWidth:0,tickWidth:0,categories:<?=json_encode($series,JSON_HEX_TAG)?>},
 <?endif;?>
     yAxis:{gridLineDashStyle:'dash',labels:{y:15},max:100,plotLines:[
 <?if ($warning):?>
